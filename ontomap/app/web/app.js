@@ -41,19 +41,141 @@ const S = {
 };
 
 // ---------- 画面の切り替え ----------
+const VIEWS = ["viewHome", "viewImport", "viewMap", "viewStats", "viewStudio", "viewOnto", "viewCommon", "viewCommonNew", "viewExplore", "viewSettings"];
 function show(view) {
-  for (const v of ["viewHome", "viewImport", "viewMap", "viewStats", "viewOnto", "viewCommon", "viewCommonNew"]) $("#" + v).hidden = v !== view;
-  // 左のメニュー: 今の画面に印を付け、地図を見ているときは畳む
+  for (const v of VIEWS) $("#" + v).hidden = v !== view;
+  // 左のメニュー: 今の画面に印を付け、プロジェクトの中にいるときは畳む（地図と分析の幅を広く取る）
   const h = location.hash || "#/";
   const cur = h === "#/" ? "home" : h === "#/new" ? "new" : h === "#/common-new" ? "common-new" : h.startsWith("#/common") ? "common" : "";
   document.querySelectorAll("#sideNav a").forEach(a => (a.dataset.nav === cur ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-  document.body.classList.toggle("side-collapsed", view === "viewMap" ? true : sideCollapsed);
+  const w = wsWhere(h);
+  renderWsNav(w);
+  document.body.classList.toggle("side-collapsed", w ? true : sideCollapsed);
 }
+
+// ---------- プロジェクトの中の移動（目的ごとの画面） ----------
+// 1 段目は目的（何を調べたいか）、2 段目は同じ目的の中の見方。どの画面も URL は従来のまま（#/map・#/stats・#/studio…）で、
+// ここでは URL から「今どの目的のどの見方か」を決めて印を付けるだけ
+const WS = [
+  {key: "map", label: "技術マップ", href: p => `#/map/${p}`, title: "特許を近さで並べた地図で、技術の全体像をつかむ"},
+  {key: "trend", label: "統計・動向", href: p => `#/studio/${p}?tab=dashboard`, title: "出願の推移・出願人・IPC と、課題・解決手段・用途の集計で、伸びている技術と出願人をつかむ"},
+  {key: "explore", label: "技術探索", href: p => `#/explore/${p}`, title: "異分野・異用途の類似技術、空白、外れ値から、新しい技術や用途の候補を探す"},
+  {key: "terms", label: "技術用語分析", href: p => `#/studio/${p}?tab=text`, title: "頻出語・注目語、一緒に出る語、技術概念の関係図から、技術の構成要素を読む"},
+  {key: "dict", label: "辞書", href: p => `#/onto/${p}`, title: "技術関係の抽出に使う辞書（共通辞書とプロジェクト辞書）を改善する"},
+  {key: "settings", label: "データ・設定", href: p => `#/settings/${p}`, title: "元のデータ・列の対応・計算し直し・削除"},
+];
+const WS_SUB = {
+  map: [
+    {key: "relation", label: "技術関係マップ", href: p => `#/map/${p}`, title: "文章の意味、または課題・解決手段・用途の関係が似ている特許を近くに置いた地図。類似の根拠をたどれる"},
+    {key: "cluster", label: "技術クラスタマップ", href: p => `#/studio/${p}?tab=map`, title: "語の出方が似た特許を技術群にまとめた地図。技術群ごとの件数・伸び・代表文献が分かる。技術関係マップとは近さの測り方が違い、番号も対応しない"}],
+  trend: [
+    {key: "filing", label: "出願動向", href: p => `#/studio/${p}?tab=dashboard`, title: "出願の推移・出願人・IPC（説明付き）・共同出願"},
+    {key: "concepts", label: "技術要素の集計", href: p => `#/stats/${p}?tab=all`, title: "辞書で拾った課題・解決手段・用途の概念を数える"},
+    {key: "compare", label: "出願人比較", href: p => `#/stats/${p}?tab=compare`, title: "2〜3 者の特許を、課題・解決手段・用途の概念の割合で並べる"}],
+  explore: [
+    {key: "bridges", label: "異分野・異用途の類似技術", href: p => `#/explore/${p}`, title: "技術関係は近いのに、IPC から見た用途が重ならない特許の組"},
+    {key: "gaps", label: "空白探索", href: p => `#/stats/${p}?tab=gaps`, title: "課題と解決手段（または解決手段と用途）の組み合わせで、出願が無い・薄い組"},
+    {key: "outliers", label: "外れ値", href: p => `#/stats/${p}?tab=outliers`, title: "ふだん一緒に出ない概念どうしが結び付いた特許"}],
+};
+function wsWhere(h) {
+  const m = h.match(/^#\/(map|stats|studio|explore|onto|settings)\/([^?]+)(?:\?(.*))?$/);
+  if (!m) return null;
+  const [, kind, pid, qs] = m, tab = new URLSearchParams(qs || "").get("tab");
+  if (kind === "map") return {pid, sec: "map", sub: "relation"};
+  if (kind === "studio") return tab === "dashboard" ? {pid, sec: "trend", sub: "filing"} : tab === "text" ? {pid, sec: "terms"} : {pid, sec: "map", sub: "cluster"};
+  if (kind === "stats") return ["gaps", "outliers"].includes(tab) ? {pid, sec: "explore", sub: tab} : {pid, sec: "trend", sub: tab === "compare" ? "compare" : "concepts"};
+  if (kind === "explore") return {pid, sec: "explore", sub: "bridges"};
+  return {pid, sec: kind === "onto" ? "dict" : "settings"};
+}
+function renderWsNav(w) {
+  document.body.classList.toggle("ws", !!w);
+  $("#wsNav").hidden = !w;
+  if (w) pfReset(w.pid);
+  renderPfChip();
+  if (!w) return;
+  const link = (t, on) => `<a href="${t.href(w.pid)}" title="${esc(t.title)}"${on ? ' aria-current="page"' : ""}>${esc(t.label)}</a>`;
+  $("#wsTabs").innerHTML = WS.map(t => link(t, t.key === w.sec)).join("");
+  $("#wsSub").innerHTML = (WS_SUB[w.sec] || []).map(t => link(t, t.key === w.sub)).join("");
+}
+// ---------- 共通の絞り込み（画面をまたいで引き継ぐ） ----------
+// 定義はどの画面でも同じ（設計書 6.9）:
+//   出願年   出願日の年。両端を含む。年の無い文書は、年で絞ったときは外す
+//   出願人   名前の一部（NFKC・小文字で比べる）。出願人のどれかが含めば一致
+//   IPC      すべての IPC のどれかの前方一致（空白を除き大文字で比べる）。IPC の無い文書は FI
+//   キーワード 空白区切りの語をすべて含む（AND）。対象は名称と要約（要約が無ければ課題と解決手段。先頭 400 字）
+// 用途・分野別辞書・一般的な概念などは、その画面だけの条件として別に持つ。
+const PF_EMPTY = () => ({y0: "", y1: "", app: "", ipc: "", q: ""});
+const PF = {pid: null, f: PF_EMPTY(), data: null};
+// 画面ごとに、共通の絞り込みのどれが効くか（効かないものは画面に出す）
+const PF_SUPPORT = {map: ["y0", "app", "ipc", "q"], stats: ["y0", "app", "ipc", "q"], explore: ["y0", "app", "ipc", "q"],
+  cluster: ["y0", "q"], dashboard: ["y0", "app", "ipc", "q"], text: []};
+const PF_NAME = {y0: "出願年", app: "出願人", ipc: "IPC", q: "キーワード"};
+function pfReset(pid) { if (PF.pid !== pid) { PF.pid = pid; PF.f = PF_EMPTY(); PF.data = null; } }
+async function pfLoad(pid) {
+  pfReset(pid);
+  if (!PF.data) { const r = await api(`/api/projects/${pid}/filterdata`); if (PF.pid === pid) PF.data = new Map(r.docs.map(d => [d.id, d])); }
+}
+const pfActive = (f = PF.f) => !!(f.y0 || f.y1 || f.app || f.ipc || f.q);
+const pfKeys = (f = PF.f) => ["y0", "app", "ipc", "q"].filter(k => k === "y0" ? (f.y0 || f.y1) : f[k]);
+// doc: {id, year, applicants}
+function pfTest(doc, f = PF.f) {
+  const y0 = +f.y0 || null, y1 = +f.y1 || null;
+  if ((y0 || y1) && (doc.year == null || (y0 && doc.year < y0) || (y1 && doc.year > y1))) return false;
+  const app = norm(f.app).trim();
+  if (app && !(doc.applicants || []).some(a => norm(a).includes(app))) return false;
+  const fd = PF.data && PF.data.get(doc.id);
+  const ipc = norm(f.ipc).replace(/\s/g, "").toUpperCase();
+  if (ipc && !(fd ? fd.ipcs : []).some(c => c.startsWith(ipc))) return false;
+  const words = norm(f.q).split(/\s+/).filter(Boolean);
+  if (words.length && !(fd && words.every(w => fd.text.includes(w)))) return false;
+  return true;
+}
+function pfLabel(f = PF.f) {
+  const out = [];
+  if (f.y0 || f.y1) out.push(`出願年 ${f.y0 || "…"}〜${f.y1 || "…"}`);
+  if (f.app) out.push(`出願人「${f.app}」を含む`);
+  if (f.ipc) out.push(`IPC ${f.ipc} で始まる`);
+  if (f.q) out.push(`キーワード「${f.q}」`);
+  return out.join("・");
+}
+function pfSet(patch) { Object.assign(PF.f, patch); renderPfChip(); }
+// 上の帯に、共通の絞り込みと、この画面で効いていない条件を出す
+function renderPfChip() {
+  const box = $("#pfChip"), w = wsWhere(location.hash || "#/");
+  if (!w || !pfActive()) { box.hidden = true; box.innerHTML = ""; return; }
+  const where = pfWhere(w), off = pfKeys().filter(k => !PF_SUPPORT[where].includes(k)).map(k => PF_NAME[k]);
+  box.hidden = false;
+  box.innerHTML = `<span class="pf-k">共通の絞り込み</span><span class="pf-v" title="${esc(pfLabel())}">${esc(pfLabel())}</span>
+    ${off.length ? `<span class="pf-off" title="この画面では使えない条件です。ほかの画面では効きます">この画面では無効: ${esc(off.join("・"))}</span>` : ""}
+    <button type="button" class="linkbtn" id="pfClear">解除</button>`;
+  $("#pfClear").onclick = () => { PF.f = PF_EMPTY(); renderPfChip(); route(); };
+}
+function pfWhere(w) { return w.sec === "map" ? (w.sub === "cluster" ? "cluster" : "map") : w.sec === "trend" ? (w.sub === "filing" ? "dashboard" : "stats")
+  : w.sec === "explore" ? (w.sub === "bridges" ? "explore" : "stats") : w.sec === "terms" ? "text" : "map"; }
+// 出力（CSV）の頭に付ける、分析条件の行
+function condRows(extra = []) {
+  const now = new Date(), pad = n => String(n).padStart(2, "0");
+  return [["# KareSanScape Studio"], ["# プロジェクト", S.map ? S.map.name : ""],
+    ["# 共通の絞り込み", pfActive() ? pfLabel() : "なし（全件）"], ...extra.map(([k, v]) => ["# " + k, v]),
+    ["# 作成", `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`], []];
+}
+function saveCsv(rows, name) {
+  const csv = "\ufeff" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"})); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+// 上の帯の現在地: プロジェクト一覧 › プロジェクト名
+function setCrumbProject(name) { $("#crumb").innerHTML = `<a href="#/">プロジェクト一覧</a> › <span>${esc(name || "")}</span>`; }
 function route() {
   const h = location.hash || "#/";
   if (h.startsWith("#/map/")) { const [id, qs] = h.slice(6).split("?"); openMap(id, new URLSearchParams(qs || "")); }
   else if (h.startsWith("#/stats/")) { const [id, qs] = h.slice(8).split("?"); openStats(id, new URLSearchParams(qs || "")); }
+  else if (h.startsWith("#/studio/")) { const [id, qs] = h.slice(9).split("?"); openStudio(id, new URLSearchParams(qs || "")); }
   else if (h.startsWith("#/onto/")) openOnto(h.slice(7).split("?")[0]);
+  else if (h.startsWith("#/explore/")) { const [id, qs] = h.slice(10).split("?"); openExplore(id, new URLSearchParams(qs || "")); }
+  else if (h.startsWith("#/settings/")) openSettings(h.slice(11).split("?")[0]);
   else if (h === "#/common") openCommonList();
   else if (h === "#/common-new") openWizard();
   else if (h.startsWith("#/common/")) openCommon(h.slice(9).split("?")[0], new URLSearchParams(h.split("?")[1] || ""));
@@ -76,42 +198,65 @@ async function openHome() {
   show("viewHome");
   $("#crumb").textContent = "";
   $("#topActions").innerHTML = "";
+  renderGuide();
   const [list, onts] = await Promise.all([api("/api/projects"), api("/api/ontologies").catch(() => [])]);
   const olab = Object.fromEntries(onts.map(o => [o.id, o.label]));
   const box = $("#projectList");
   if (!list.length) {
-    box.innerHTML = `<div class="empty"><h3>まだマップがありません</h3><p>特許データを取り込み、技術のまとまりや類似する技術を地図にできます。</p><a class="btn primary" href="#/new">最初のマップを作る</a></div>`;
+    box.innerHTML = `<div class="empty"><h3>まだプロジェクトがありません</h3><p>特許データを取り込み、技術のまとまりや類似する技術を地図にできます。</p><a class="btn primary" href="#/new">最初のプロジェクトを作る</a></div>`;
     return;
   }
   box.innerHTML = list.map(p => {
     const st = p.status || {};
     const state = st.stage === "done" ? `<span class="tag">完成</span>` : st.stage === "error" ? `<span class="tag warn">失敗</span>` : `<span class="tag">計算中 ${Math.round((st.progress || 0) * 100)}%</span>`;
-    return `<div class="card"><h3>${esc(p.name)}</h3>
+    const id = esc(p.id), done = st.stage === "done";
+    return `<div class="card"><div class="card-top"><h3>${esc(p.name)}</h3>
+      <details class="more"><summary title="そのほかの操作" aria-label="そのほかの操作">⋯</summary><div class="more-pop">
+        <a href="#/settings/${id}">データ・設定</a><button type="button" class="danger" data-del="${id}">削除</button></div></details></div>
       <div class="meta">${esc(p.n_docs)} 件 · ${esc(p.created)} · ${esc(p.source_file || "")}</div>
       <div class="meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(olab[p.ontology] || p.ontology || "")}">共通辞書: ${esc(olab[p.ontology] || p.ontology || "—")}</div>
       <div>${state}</div>
-      <div class="row"><button class="btn primary small" data-open="${esc(p.id)}" ${st.stage === "done" ? "" : "disabled"}>開く</button>
-      ${st.stage === "error" ? `<button class="btn small" data-rerun="${esc(p.id)}">計算し直す</button>` : ""}
-      <button class="btn ghost small danger" data-del="${esc(p.id)}">削除</button></div></div>`;
+      <div class="row"><button class="btn primary small" data-open="${id}" ${done ? "" : "disabled"}>技術マップ</button>
+      ${done ? `<a class="btn small" href="#/studio/${id}?tab=dashboard">統計・動向</a><a class="btn small" href="#/explore/${id}">技術探索</a><a class="btn small" href="#/studio/${id}?tab=text">技術用語分析</a>` : ""}
+      ${st.stage === "error" ? `<button class="btn small" data-rerun="${id}">計算し直す</button>` : ""}</div></div>`;
   }).join("");
   box.querySelectorAll("[data-open]").forEach(b => b.onclick = e => { e.stopPropagation(); location.hash = "#/map/" + b.dataset.open; });
-  // カード全体を押しても開く（完成したマップだけ。ボタンの上は除く）
-  box.querySelectorAll(".card").forEach(c => { const b = c.querySelector("[data-open]"); if (b && !b.disabled) { c.style.cursor = "pointer"; c.onclick = e => { if (!e.target.closest("button")) b.click(); }; } });
+  // カード全体を押しても開く（完成したプロジェクトだけ。ボタンの上は除く）
+  box.querySelectorAll(".card").forEach(c => { const b = c.querySelector("[data-open]"); if (b && !b.disabled) { c.style.cursor = "pointer"; c.onclick = e => { if (!e.target.closest("button, a, details")) b.click(); }; } });
   box.querySelectorAll("[data-rerun]").forEach(b => b.onclick = async () => { await api(`/api/projects/${b.dataset.rerun}/rerun`, {method: "POST"}); openHome(); });
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-    if (!confirm("このマップを削除します。取り込んだ一覧と計算結果も消えます。よろしいですか？")) return;
+    if (!confirm("このプロジェクトを削除します。取り込んだ一覧と計算結果も消えます。よろしいですか？")) return;
     await api(`/api/projects/${b.dataset.del}`, {method: "DELETE"}); openHome();
   });
   clearTimeout(pollTimer);
   if (list.some(p => p.status && !["done", "error"].includes(p.status.stage))) pollTimer = setTimeout(() => { if (!$("#viewHome").hidden) openHome(); }, 3000);
 }
 $("#newMap").onclick = () => { location.hash = "#/new"; };
+// 分析の進め方（レビューの案 B「分析工程型」を、初めて使うときの案内として出す）
+const GUIDE = [
+  ["データを用意する", "新規プロジェクトで CSV か Excel を取り込み、列を対応づける。辞書を選ぶ", "新規プロジェクト"],
+  ["全体をつかむ", "技術マップで技術のまとまりを見て、統計・動向の出願動向で件数・出願人・IPC の推移を見る", "技術マップ・出願動向"],
+  ["違いを調べる", "出願人比較・技術クラスタマップ・技術要素の集計で、出願人や時期による違いを見る", "統計・動向"],
+  ["可能性を探す", "技術探索で、異分野・異用途の類似技術、空白、外れ値を見る", "技術探索"],
+  ["根拠を確かめる", "特許の詳細の「類似の根拠」と 2 件の比較で、どの課題・解決手段・用途が一致したかと原文を読む", "特許の詳細・2 件の比較"],
+  ["結果を出す", "文献一覧・技術探索・出願動向の CSV は、絞り込みの条件を頭に付けて保存する", "CSV で保存"],
+];
+function renderGuide() {
+  let off = false; try { off = localStorage.getItem("kss.guide") === "off"; } catch (_) {}
+  const box = $("#guide");
+  box.innerHTML = off ? `<button class="linkbtn" id="guideOpen" type="button">分析の進め方を見る</button>`
+    : `<div class="guide"><div class="guide-head"><h2>分析の進め方</h2><button class="linkbtn" id="guideClose" type="button">閉じる</button></div>
+      <ol>${GUIDE.map(([t, d, w]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span><small>${esc(w)}</small></li>`).join("")}</ol>
+      <p class="hint">順に進む必要はありません。地図から統計へ、統計から原文へと行き来しながら調べます。絞り込みの条件（出願年・出願人・IPC・キーワード）は画面を移っても引き継ぎます。</p></div>`;
+  const set = v => { try { localStorage.setItem("kss.guide", v); } catch (_) {} renderGuide(); };
+  if (off) $("#guideOpen").onclick = () => set("on"); else $("#guideClose").onclick = () => set("off");
+}
 
 // ---------- 取り込み ----------
 function steps(n) { ["#st1", "#st2", "#st3"].forEach((s, i) => $(s).classList.toggle("on", i === n - 1)); }
 function openImport() {
   show("viewImport");
-  $("#crumb").textContent = "新しいマップ";
+  $("#crumb").textContent = "新規プロジェクト";
   $("#topActions").innerHTML = "";
   steps(1);
   $("#dropZone").hidden = false; $("#mapping").hidden = true; $("#progress").hidden = true;
@@ -190,38 +335,77 @@ const FULL = {x: -1.15 * K, y: -1.15 * K, w: 2.3 * K, h: 2.3 * K};
 function setVB(vb) { S.vb = vb; svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
 const px = () => S.vb.w / Math.max(300, Math.min(svg.clientWidth, svg.clientHeight));  // 1 画面ピクセルあたりの座標
 
+// 地図のデータを読む（技術探索・データと設定からも使う。読み込み済みなら何もしない）
+async function loadMap(pid) {
+  if (S.pid === pid && S.map) return;
+  S.map = null;
+  const m = await api(`/api/projects/${pid}/map`);
+  if (m.usage_source === "オントロジーの用途語") m.usage_source = "辞書の用途語";  // v0.4 以前に作った地図の名前
+  S.map = m; S.pid = pid; S.method = "emb"; S.sel = null; S.nbSel = null; S.groups = []; S.colorBy = ""; S.overlay = null;
+  S.rmode = "doc"; S.rtab = "overview"; S.bridges = null; S.lastSel = undefined; S.rightUser = null; S.maxPrev = null; $("#infoPop").hidden = true;
+  initControls();
+  setVB({...FULL});
+}
+// 共通の絞り込みを地図の左の欄に写す
+function pfToMapInputs() { $("#q").value = PF.f.q; $("#yFrom").value = PF.f.y0; $("#yTo").value = PF.f.y1; $("#ipcQ").value = PF.f.ipc; $("#appQ").value = PF.f.app; }
 async function openMap(pid, params) {
   show("viewMap");
-  if (S.pid !== pid || !S.map) {
-    S.map = null;
-    const m = await api(`/api/projects/${pid}/map`);
-    S.map = m; S.pid = pid; S.method = "emb"; S.sel = null; S.nbSel = null; S.groups = []; S.colorBy = ""; S.overlay = null;
-    S.rmode = "doc"; S.rtab = "overview"; S.bridges = null; $("#infoPop").hidden = true;
-    initControls();
-    setVB({...FULL});
-  }
-  $("#crumb").textContent = S.map.name;
+  await Promise.all([loadMap(pid), pfLoad(pid)]);
+  pfToMapInputs();
+  setCrumbProject(S.map.name);
   $("#topActions").innerHTML = "";
-  $("#mtName").textContent = S.map.name;
-  $("#tDict").onclick = () => { location.hash = "#/onto/" + pid; };
-  $("#tStats").onclick = () => { location.hash = "#/stats/" + pid; };
-  $("#tLeft").onclick = () => setPanel("left", $("#viewMap").classList.contains("left-closed"));
-  $("#tRight").onclick = () => setPanel("right", $("#viewMap").classList.contains("right-closed"));
-  $("#tBridges").onclick = () => { S.rmode = S.rmode === "doc" ? "bridges" : "doc"; if (S.rmode === "bridges") setPanel("right", true); renderSide(); };
-  $("#tInfo").onclick = () => { const p = $("#infoPop"); p.hidden = !p.hidden; if (!p.hidden) renderInfo(); };
   applyFilter(); renderAll(); renderSide();
   if (params && [...params.keys()].length) applyParams(params);
 }
+// 地図の操作バーと左の欄（一度だけ結び付ける）
+$("#tLeft").onclick = () => setPanel("left", $("#viewMap").classList.contains("left-closed"));
+$("#tRight").onclick = () => { const open = $("#viewMap").classList.contains("right-closed"); S.rightUser = open ? "open" : null; setPanel("right", open); };
+$("#tInfo").onclick = () => { const p = $("#infoPop"); p.hidden = !p.hidden; if (!p.hidden) renderInfo(); };
+// 地図を広げる: 左右の欄を畳み、もう一度押すと元に戻す
+$("#tMax").onclick = () => {
+  const v = $("#viewMap"), both = v.classList.contains("left-closed") && v.classList.contains("right-closed");
+  if (both && S.maxPrev) { const p = S.maxPrev; S.maxPrev = null; if (p.left) setPanel("left", true); if (p.right) setPanel("right", true); return; }
+  S.maxPrev = {left: !v.classList.contains("left-closed"), right: !v.classList.contains("right-closed")};
+  setPanel("left", false); setPanel("right", false);
+};
+function setLeftTab(t) {
+  $("#lTabF").setAttribute("aria-selected", t === "f"); $("#lTabL").setAttribute("aria-selected", t === "l");
+  $("#lFilter").hidden = t !== "f"; $("#lList").hidden = t !== "l";
+}
+$("#lTabF").onclick = () => setLeftTab("f"); $("#lTabL").onclick = () => setLeftTab("l");
+// 表示中の文献を、分析条件の行を頭に付けて CSV に保存する
+$("#lCsv").onclick = () => {
+  const m = S.map, use = $("#usageSel").value, mod = $("#moduleSel").value;
+  saveCsv([...condRows([["画面", "技術マップ › 技術関係マップ"], ["近さの基準", METHOD_LONG[S.method] || S.method],
+    ["この画面の条件", [use && `用途「${use}」`, mod && `分野別辞書「${mod}」`].filter(Boolean).join("・") || "なし"], ["件数", `${S.listIdx.length} / ${m.n_docs} 件`]]),
+    ["文献ID", "公報番号", "名称", "出願人", "出願年", "IPC（先頭）", "用途"],
+    ...S.listIdx.map(i => { const d = m.docs[i]; return [d.id, d.pub, d.title, d.applicants.join("; "), d.year ?? "", d.ipc, d[m.usage_key].join("; ")]; })], "patents.csv");
+};
+// 「色分け」「表示」の小窓。外を押すか Esc で閉じる
+function closePops() { document.querySelectorAll(".ddpop").forEach(p => { p.hidden = true; }); document.querySelectorAll(".dd > .btn").forEach(b => b.setAttribute("aria-expanded", "false")); }
+for (const [btn, pop] of [["#tColor", "#colorPop"], ["#tView", "#viewPop"]]) {
+  $(btn).onclick = e => { e.stopPropagation(); const open = $(pop).hidden; closePops(); $(pop).hidden = !open; $(btn).setAttribute("aria-expanded", String(open)); };
+  $(pop).onclick = e => e.stopPropagation();
+}
+document.addEventListener("click", closePops);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePops(); });
 
-// 左右の欄の開閉。地図が狭くなりすぎない（最小 720px）よう、狭い画面では片方を畳む
+// 左右の欄の開閉。地図の幅が MAP_MIN を切るなら、もう片方を畳む
+// （1,400px 以上は 3 列、1,200〜1,399px は地図を優先して必要なら片方、1,200px 未満は片方の欄だけになる）
+const MAP_MIN = 600;
 function setPanel(which, open) {
   const v = $("#viewMap");
   v.classList.toggle(which + "-closed", !open);
-  $(which === "left" ? "#tLeft" : "#tRight").setAttribute("aria-pressed", open);
-  if (open && window.innerWidth < 1440 && which === "right" && !v.classList.contains("left-closed") && v.querySelector(".stage").clientWidth < 720) v.classList.add("left-closed");
+  if (open) {
+    const other = which === "left" ? "right" : "left";
+    if (!v.classList.contains(other + "-closed") && v.querySelector(".stage").clientWidth < MAP_MIN) v.classList.add(other + "-closed");
+  }
+  $("#tLeft").setAttribute("aria-pressed", String(!v.classList.contains("left-closed")));
+  $("#tRight").setAttribute("aria-pressed", String(!v.classList.contains("right-closed")));
+  $("#tMax").setAttribute("aria-pressed", String(v.classList.contains("left-closed") && v.classList.contains("right-closed")));
   requestAnimationFrame(rescale);
 }
-// マップの情報（件数・辞書の版・用途の判定元・測り方の説明）
+// この地図の情報（件数・辞書の版・用途の判定元・測り方の説明）
 function renderInfo() {
   const m = S.map, L = m.ontology_layers || {};
   $("#infoPop").innerHTML = `<dl><dt>特許の件数</dt><dd>${m.n_docs} 件</dd><dt>共通辞書</dt><dd>${esc(ontoLabel(L))}</dd>
@@ -242,7 +426,7 @@ function applyParams(p) {
     refreshOverlay(); renderAll();
     // 例: ?panel=bridges（異用途の類似技術の一覧）、?cmp=D0001,D0002（2 件の比較）、?rtab=near（右の欄のタブ）
     if (p.get("cmp")) { const [a, b] = p.get("cmp").split(",").map(id2i); if (a >= 0 && b >= 0) { S.sel = a; S.nbSel = b; S.rmode = "compare"; renderNeighborsLines(); renderSel(); renderSide(); return; } }
-    if (p.get("panel") === "bridges") { S.rmode = "bridges"; renderSide(); return; }
+    if (p.get("panel") === "bridges") { location.hash = "#/explore/" + S.pid; return; }  // 旧い URL（一覧は技術探索に移した）
     if (p.get("rtab")) S.rtab = p.get("rtab");
     const i = p.get("sel") ? id2i(p.get("sel")) : -1, j = p.get("nb") ? id2i(p.get("nb")) : -1;
     if (i >= 0) { if (p.get("tab")) S.tab = p.get("tab"); select(i, p.get("zoom") === "1", j >= 0 ? j : undefined); if (p.get("tab") || p.get("rtab")) { if (p.get("tab")) S.tab = p.get("tab"); if (p.get("rtab")) S.rtab = p.get("rtab"); renderSide(); } }
@@ -260,10 +444,10 @@ function initControls() {
   const mods = m.facets.modules || [];
   $("#moduleSel").hidden = !mods.length;
   $("#moduleSel").innerHTML = `<option value="">分野別辞書（すべて）</option>` + mods.map(([g, n]) => `<option value="${esc(g)}">${esc(g)}（${n}）</option>`).join("");
-  $("#usageSel").innerHTML = `<option value="">用途（すべて）</option>` + m.facets.usages.map(([u, n]) => `<option value="${esc(u)}">${esc(u)}（${n}）</option>`).join("");
+  $("#usageSel").innerHTML = `<option value="">すべて</option>` + m.facets.usages.map(([u, n]) => `<option value="${esc(u)}">${esc(u)}（${n}）</option>`).join("");
   $("#appList").innerHTML = m.facets.applicants.map(([a]) => `<option value="${esc(a)}">`).join("");
   for (const id of ["#q", "#yFrom", "#yTo", "#ipcQ", "#usageSel", "#appQ", "#moduleSel"]) { $(id).value = ""; $(id).oninput = () => { applyFilter(); renderDots(); renderBridges(); if (S.sel == null) renderSide(); }; }
-  if (m.facets.years) { $("#yFrom").placeholder = `出願年 ${m.facets.years[0]} から`; $("#yTo").placeholder = `${m.facets.years[1]} まで`; }
+  if (m.facets.years) { $("#yFrom").placeholder = `${m.facets.years[0]}`; $("#yTo").placeholder = `${m.facets.years[1]}`; }
   $("#colorModule").hidden = !(S.map.facets.modules || []).length;
   $("#colorBy").value = ""; $("#colorBy").onchange = e => { S.colorBy = e.target.value; S.groups = []; renderColorPick(); refreshOverlay(); renderDots(); renderLegend(); };
   renderColorPick();
@@ -273,6 +457,9 @@ $("#clearFilter").onclick = () => { for (const id of ["#q", "#yFrom", "#yTo", "#
 
 function renderColorPick() {
   const m = S.map, box = $("#colorPick");
+  const lab = $("#colorBy").selectedOptions[0];
+  $("#tColor").classList.toggle("on", !!S.colorBy);  // 色分け中は印を付け、属性名はホバーで出す
+  $("#tColor").title = S.colorBy && lab ? `色分け: ${lab.textContent}` : "色分けしていません";
   if (!S.colorBy) { box.innerHTML = ""; return; }
   const items = S.colorBy === "usage" ? m.facets.usages.slice(0, 14) : S.colorBy === "module" ? (m.facets.modules || []) : m.facets.applicants.slice(0, 16);
   box.innerHTML = items.map(([g, n]) => {
@@ -292,24 +479,25 @@ function groupOf(d) {
 }
 
 function applyFilter() {
-  const q = norm($("#q").value).trim(), y0 = +$("#yFrom").value || null, y1 = +$("#yTo").value || null;
-  const ipc = norm($("#ipcQ").value).replace(/\s/g, ""), use = $("#usageSel").value, app = norm($("#appQ").value).trim(), mod = $("#moduleSel").value;
-  const active = q || y0 || y1 || ipc || use || app || mod;
+  // 出願年・出願人・IPC・キーワードは共通の絞り込み（ほかの画面に引き継ぐ）、用途と分野別辞書はこの地図だけの条件
+  pfSet({q: $("#q").value.trim(), y0: $("#yFrom").value, y1: $("#yTo").value, ipc: $("#ipcQ").value.trim(), app: $("#appQ").value.trim()});
+  const use = $("#usageSel").value, mod = $("#moduleSel").value;
+  const active = pfActive() || use || mod;
   const set = new Set();
   S.map.docs.forEach((d, i) => {
-    if (q && !norm([d.title, d.snippet, d.applicants.join(" "), d.ipc, d.pub].join(" ")).includes(q)) return;
-    if (y0 && !(d.year && d.year >= y0)) return;
-    if (y1 && !(d.year && d.year <= y1)) return;
-    if (ipc && !norm(d.ipc).replace(/\s/g, "").startsWith(ipc)) return;
+    if (!pfTest(d)) return;
     if (use && !d[S.map.usage_key].includes(use)) return;
-    if (app && !d.applicants.some(a => norm(a).includes(app))) return;
     if (mod && !(d.modules || []).includes(mod)) return;
     set.add(i);
   });
   S.match = active ? set : null;
   $("#hitCount").textContent = active ? `該当 ${set.size} 件 / ${S.map.n_docs} 件` : `全 ${S.map.n_docs} 件`;
-  $("#mtCount").textContent = active ? `表示 ${set.size} / ${S.map.n_docs} 件` : `${S.map.n_docs} 件`;
+  $("#mtCount").textContent = active ? `${set.size} / ${S.map.n_docs} 件` : `${S.map.n_docs} 件`;
+  $("#mtCount").title = active ? `絞り込み中: 全 ${S.map.n_docs} 件のうち ${set.size} 件を表示` : `全 ${S.map.n_docs} 件を表示`;
+  $("#mtCount").classList.toggle("on", !!active);
+  $("#lCount").textContent = active ? set.size : S.map.n_docs;
   const idx = active ? [...set] : S.map.docs.map((_, i) => i);
+  S.listIdx = idx;
   // 地図の点と同じ文書を、一覧からも選べる（キーボード・読み上げでも使える）
   $("#hitList").innerHTML = idx.slice(0, 500).map(i => { const d = S.map.docs[i];
     return `<li data-i="${i}" tabindex="0" class="${i === S.sel ? "on" : ""}">${esc(d.title)}<div class="sub">${esc(d.applicants.slice(0, 2).join("・"))} ${d.year || ""}</div></li>`; }).join("") +
@@ -481,47 +669,49 @@ svg.addEventListener("pointerup", e => {
   svg.classList.remove("drag");
   const moved = drag && drag.moved, i = drag ? drag.i : undefined; drag = null;
   if (moved) { rescale(); return; }
-  if (i != null) select(+i, false); else { S.sel = null; S.nbSel = null; if (S.rmode === "compare") S.rmode = "bridges"; renderNeighborsLines(); renderSel(); renderSide(); }
+  if (i != null) select(+i, false); else { S.sel = null; S.nbSel = null; S.rmode = "doc"; renderNeighborsLines(); renderSel(); renderSide(); }
 });
 svg.addEventListener("pointerleave", () => { $("#tip").hidden = true; });
 $("#zIn").onclick = () => zoomBy(0.7); $("#zOut").onclick = () => zoomBy(1.4); $("#zFit").onclick = () => { setVB({...FULL}); rescale(); };
 function zoomBy(f) { const cx = S.vb.x + S.vb.w / 2, cy = S.vb.y + S.vb.h / 2, w = S.vb.w * f; setVB({x: cx - w / 2, y: cy - w / 2, w, h: w}); rescale(); }
 function rescale() { renderDots(); renderLabels(); renderOverlay(); }
-window.addEventListener("resize", () => { if (S.map && !$("#viewMap").hidden) rescale(); });
+window.addEventListener("resize", () => {
+  if (!S.map || $("#viewMap").hidden) return;
+  const v = $("#viewMap");  // 窓を狭めて地図が MAP_MIN を切ったら、左の欄を畳む
+  if (!v.classList.contains("left-closed") && !v.classList.contains("right-closed") && v.querySelector(".stage").clientWidth < MAP_MIN) setPanel("left", false);
+  rescale();
+});
 
 function select(i, center, other) {
   S.sel = i; S.nbSel = other ?? null; S.tab = S.method;
-  if (S.rmode === "bridges" && other == null) S.rmode = "doc";
+  if (other == null && S.rmode === "compare") S.rmode = "doc";
   S.rtab = other != null ? "why" : (S.rtab === "why" ? "overview" : S.rtab);
-  const v = $("#viewMap");
-  if (v.classList.contains("right-closed")) setPanel("right", true);
-  if (window.innerWidth < 1440 && !v.classList.contains("left-closed")) setPanel("left", false);
   document.querySelectorAll("#hitList li[data-i]").forEach(li => li.classList.toggle("on", +li.dataset.i === i));
   if (center) { const [x, y] = xy(i), w = Math.min(S.vb.w, 1.2 * K); setVB({x: x - w / 2, y: y - w / 2, w, h: w}); rescale(); }
   renderNeighborsLines(); renderSel(); renderSide();
 }
 
-// ---------- 右の欄（概要｜近い特許｜類似の根拠、異用途の類似技術、2 文書の比較） ----------
+// ---------- 右の欄（特許の詳細: 概要｜近い特許｜類似の根拠、2 件の比較） ----------
 const ROLE_LAB = {problem: "課題", solution: "解決手段", use: "用途（抽出）"};
 async function renderSide() {
   const box = $("#side");
   if (!S.map) return;
-  $("#tBridges").setAttribute("aria-pressed", S.rmode !== "doc");
-  if (S.rmode === "bridges") return renderBridges2(box);
-  if (S.rmode === "compare") return renderCompare(box);
+  // 選んだ特許が変わったときだけ右の欄を開け閉めする（選んだら開き、外したら閉じる。自分で開いたときは開いたまま）
+  if (S.sel !== S.lastSel) { S.lastSel = S.sel; if (S.sel != null) setPanel("right", true); else if (S.rightUser !== "open") setPanel("right", false); }
+  if (S.rmode === "compare" && S.nbSel != null) return renderCompare(box);
   if (S.sel == null) {
-    box.innerHTML = `<div class="side-title">特許を選んでください</div>
-      <p class="hint">地図の点か、左の「該当する文書」から特許を選ぶと、概要・近い特許・類似の根拠を表示します。</p>
-      <div class="box" style="margin-top:10px"><h3>異用途の類似技術</h3><p class="note">技術関係は近いのに、IPC から見た用途が重ならない特許の組です。別の用途への転用の手がかりになります。</p>
-      <button class="btn small" id="goBridges" type="button">一覧を開く（${S.map.bridges.length} 組）</button></div>`;
-    $("#goBridges").onclick = () => { S.rmode = "bridges"; renderSide(); };
+    box.innerHTML = `<div class="side-kicker">特許の詳細</div><div class="side-title">特許を選んでください</div>
+      <p class="hint">地図の点か、左の「文献一覧」から特許を選ぶと、概要・近い特許・類似の根拠を出します。</p>
+      <div class="box" style="margin-top:10px"><h3>異分野・異用途の類似技術</h3><p class="note">技術関係は近いのに、IPC から見た用途が重ならない特許の組です。別の用途への転用を考える手がかりになります。</p>
+      <a class="btn small" href="#/explore/${esc(S.pid)}">技術探索で見る（${S.map.bridges.length} 組）</a></div>`;
     return;
   }
   const d = S.map.docs[S.sel];
   const tabs = {overview: "概要", near: "近い特許", why: "類似の根拠"};
-  box.innerHTML = `<div class="side-title">${esc(d.title)}</div>
+  box.innerHTML = `<div class="side-kicker">特許の詳細 <button class="linkbtn" id="selClear" type="button">選択を外す</button></div><div class="side-title">${esc(d.title)}</div>
     <div class="rtabs" role="tablist">${Object.entries(tabs).map(([k, v]) => `<button type="button" role="tab" data-r="${k}" aria-selected="${S.rtab === k}">${v}</button>`).join("")}</div><div id="rBody"><p class="hint">読み込んでいます…</p></div>`;
   box.querySelectorAll(".rtabs button").forEach(b => b.onclick = () => { S.rtab = b.dataset.r; renderSide(); });
+  $("#selClear").onclick = () => { S.sel = null; S.nbSel = null; S.rmode = "doc"; renderNeighborsLines(); renderSel(); renderSide(); };
   if (S.rtab === "near") return renderNear(d);
   if (S.rtab === "why") return renderWhy(d);
   return renderOverview(d);
@@ -533,7 +723,7 @@ async function renderOverview(d) {
   const f = det.fields;
   const sec = (k, lab, open) => f[k] ? `<details class="sec" ${open ? "open" : ""}><summary>${lab}</summary><p>${esc(f[k])}</p></details>` : "";
   $("#rBody").innerHTML = `<dl class="kv"><dt>公報番号</dt><dd>${esc(d.pub || "—")}</dd><dt>出願人</dt><dd>${esc(d.applicants.join("・") || "—")}</dd>
-    <dt>出願年</dt><dd>${esc(d.year || "—")}</dd><dt>IPC・FI</dt><dd>${esc(d.ipc || "—")}</dd>${d.modules && d.modules.length ? `<dt>分野別辞書</dt><dd>${esc(d.modules.join("・"))}</dd>` : ""}<dt>用途（${esc(S.map.usage_source.replace(/（.*/, ""))}）</dt><dd>${esc(d[S.map.usage_key].join("・") || "—")}</dd></dl>
+    <dt>出願年</dt><dd>${esc(d.year || "—")}</dd><dt>IPC・FI</dt><dd>${esc(d.ipc || "—")}</dd>${d.modules && d.modules.length ? `<dt>分野別辞書</dt><dd>${esc(d.modules.join("・"))}</dd>` : ""}<dt title="用途の判定: ${esc(S.map.usage_source)}">用途</dt><dd>${esc(d[S.map.usage_key].join("・") || "—")}</dd></dl>
     ${sec("problem", "課題", true)}${sec("solution", "解決手段", false)}
     ${sec("use_sentences", `用途 <span class="hint">（用途を述べた文${f.use_sentences_source ? "・" + esc(f.use_sentences_source) : ""}）</span>`, false)}
     ${sec("use_text", `用途の抽出に使った段落 <span class="hint">（${f.use_source ? esc(f.use_source) : "用途の列"}）</span>`, false)}
@@ -591,11 +781,11 @@ function whyHtml(ex, a, b, withHead) {
     <p class="hint">D. 根拠の原文: 各関係の下の灰色の欄が、関係を抽出した箇所です（黄色が辞書で拾った語）。</p>
     <h3 class="h3">E. 相違点（片方の特許にだけ抽出された概念）</h3>
     ${diffs ? `<table class="cmp diff"><tr><th></th><th>この特許だけ</th><th>相手だけ</th></tr>${diffs}</table>` : `<p class="hint">確認できる違いはありません。</p>`}
-    ${S.map.use_check && S.map.use_check.rate != null ? `<p class="hint">このマップでは、技術関係に出る用途の概念のうち ${Math.round(S.map.use_check.rate * 100)}% が、用途を述べた文で確かめられます。</p>` : ""}`;
+    ${S.map.use_check && S.map.use_check.rate != null ? `<p class="hint">このプロジェクトでは、技術関係に出る用途の概念のうち ${Math.round(S.map.use_check.rate * 100)}% が、用途を述べた文で確かめられます。</p>` : ""}`;
 }
-function bindWhy(redo) {
-  $("#hideGen").onchange = e => { S.hideGeneric = e.target.checked; redo(); };
-  $("#hideWeak").onchange = e => { S.hideWeakUse = e.target.checked; redo(); };
+function bindWhy(redo, root = document) {
+  root.querySelector("#hideGen").onchange = e => { S.hideGeneric = e.target.checked; redo(); };
+  root.querySelector("#hideWeak").onchange = e => { S.hideWeakUse = e.target.checked; redo(); };
 }
 // 関係の端の用途の概念が、その文書の用途の文で確かめられるか
 function useTag(u) {
@@ -603,31 +793,22 @@ function useTag(u) {
   if (u === "weak") return ` <span class="utag weak" title="この用途は用途の段落の周辺の語から抽出したもので、用途を述べた文には出ていません">周辺段落から抽出・要確認</span>`;
   return "";
 }
-async function renderBridges2(box) {
-  box.innerHTML = `<div class="side-title">異用途の類似技術</div><p class="hint">技術関係の類似性が高いのに、IPC から見た用途が重ならない組です。用途展開の仮説を考える手がかりで、類似性だけで転用できると判断するものではありません。</p><div id="brList"><p class="hint">読み込んでいます…</p></div>`;
-  if (!S.bridges) { try { S.bridges = await api(`/api/projects/${S.pid}/bridges?limit=80`); } catch (e) { $("#brList").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; } }
-  if (S.rmode !== "bridges") return;
-  const M = S.match, list = S.bridges.filter(b => !M || (M.has(b.a) && M.has(b.b)));
-  const st = u => u === "ok" ? `<span class="utag ok">用途文に記載あり</span>` : u === "weak" ? `<span class="utag weak">周辺段落から抽出・要確認</span>` : "";
-  $("#brList").innerHTML = list.map((b, k) => { const A = S.map.docs[b.a], B = S.map.docs[b.b];
-    return `<div class="bridge-row" data-k="${k}" tabindex="0"><div class="ttl">${esc(A.title)}<br>× ${esc(B.title)}</div>
-      <dl class="kv2"><dt>共通する課題</dt><dd>${esc(b.shared.problem.join("・") || "—")}</dd><dt>共通する解決手段</dt><dd>${esc(b.shared.solution.join("・") || "—")}</dd>
-      <dt>IPC の用途</dt><dd>${esc(b.ua.join("・"))} ／ ${esc(b.ub.join("・"))}</dd><dt>技術関係の類似度</dt><dd>${b.rel.toFixed(2)}（意味では ${b.emb_rank + 1} 位） ${st(b.use_status)}</dd></dl></div>`; }).join("") || `<p class="hint">該当する組がありません${M ? "（絞り込みを外すと出るかもしれません）" : ""}。</p>`;
-  $("#brList").querySelectorAll(".bridge-row").forEach(r => {
-    const b = list[+r.dataset.k];
-    const go = () => { S.sel = b.a; S.nbSel = b.b; S.rmode = "compare"; S.cmp = b; renderNeighborsLines(); renderSel(); renderSide(); };
-    r.onclick = go; r.onkeydown = e => { if (e.key === "Enter") go(); };
-  });
-}
 async function renderCompare(box) {
   const a = S.map.docs[S.sel], b = S.map.docs[S.nbSel];
-  box.innerHTML = `<button class="btn ghost small" id="cmpBack" type="button">← 異用途の類似技術の一覧</button><div class="side-title" style="margin-top:6px">2 件の比較</div><div id="cmpBody"><p class="hint">読み込んでいます…</p></div>`;
-  $("#cmpBack").onclick = () => { S.rmode = "bridges"; S.sel = null; S.nbSel = null; renderNeighborsLines(); renderSel(); renderSide(); };
+  box.innerHTML = `<div class="side-kicker">2 件の比較 <button class="linkbtn" id="cmpBack" type="button">比較を閉じる</button></div>
+    <a class="btn ghost small" href="#/explore/${esc(S.pid)}?pair=${esc(a.id)},${esc(b.id)}">← 技術探索に戻る</a>
+    <div class="side-title" style="margin-top:6px">${esc(a.title)}<br>× ${esc(b.title)}</div><div id="cmpBody"><p class="hint">読み込んでいます…</p></div>`;
+  $("#cmpBack").onclick = () => { S.rmode = "doc"; S.nbSel = null; renderNeighborsLines(); renderSel(); renderSide(); };
   let ex;
   try { ex = await api(`/api/projects/${S.pid}/explain?a=${a.id}&b=${b.id}`); } catch (e) { $("#cmpBody").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
   if (S.rmode !== "compare") return;
+  $("#cmpBody").innerHTML = compareHtml(ex, a, b);
+  bindWhy(() => renderCompare(box), box);
+}
+// 2 件の比較（技術マップの右の欄と、技術探索の比較の欄で同じものを出す）
+function compareHtml(ex, a, b) {
   const cell = (k, side) => [...ex.shared[k].map(x => `<span class="tag" style="border-color:var(--brand2)">${esc(x)}</span>`), ...(side === "a" ? ex.only_a[k] : ex.only_b[k]).map(x => `<span class="tag">${esc(x)}</span>`)].join(" ") || "—";
-  $("#cmpBody").innerHTML = `<table class="cmp"><tr><th></th><th>A</th><th>B</th></tr>
+  return `<table class="cmp"><tr><th></th><th>A</th><th>B</th></tr>
     <tr><th>特許</th><td>${esc(a.title)}</td><td>${esc(b.title)}</td></tr>
     <tr><th>課題</th><td>${cell("problem", "a")}</td><td>${cell("problem", "b")}</td></tr>
     <tr><th>解決手段</th><td>${cell("solution", "a")}</td><td>${cell("solution", "b")}</td></tr>
@@ -637,34 +818,31 @@ async function renderCompare(box) {
     <tr><th>出願人</th><td>${esc(a.applicants.join("・") || "—")}</td><td>${esc(b.applicants.join("・") || "—")}</td></tr></table>
     <p class="hint">青枠は両方に共通する概念です。</p>
     ${whyHtml(ex, a, b, false).split("この特許：").join("A：").split("相手：").join("B：").split("この特許だけ").join("A だけ").split("相手だけ").join("B だけ")}`;
-  bindWhy(() => renderCompare(box));
 }
 
 
 
-// ---------- 辞書を改善（共通辞書＋このマップの追加語） ----------
+// ---------- 辞書を改善（共通辞書＋プロジェクト辞書） ----------
 const SEC_LABEL = {problem: "課題", solution: "解決手段", use_text: "用途"};
 const TOP_NAME = {P: "課題", M: "解決手段", U: "用途"};
 function ontoLabel(L) {
   if (!L) return "（版の記録なし）";
   const base = L.base_label.includes(L.base_version) ? L.base_label : `${L.base_label} ${L.base_version}`;
-  return base + (L.use_extension ? ` ＋ このマップの追加語 v${L.extension_version}` : "（共通辞書だけ）");
+  return base + (L.use_extension ? ` ＋ プロジェクト辞書 v${L.extension_version}` : "（共通辞書だけ）");
 }
 const O = {pid: null, st: null, sec: "solution", poll: null};
 
 async function openOnto(pid) {
   show("viewOnto");
   O.pid = pid;
-  $("#topActions").innerHTML = `<button class="btn small" id="backMap" type="button">地図に戻る</button><button class="btn small" id="toList2" type="button">マップ一覧</button>`;
-  $("#backMap").onclick = () => { location.hash = "#/map/" + pid; };
-  $("#toList2").onclick = () => { location.hash = "#/"; };
+  $("#topActions").innerHTML = "";
   await loadOnto();
 }
 async function loadOnto() {
   clearTimeout(O.poll);
   const st = await api(`/api/projects/${O.pid}/ontology`);
   O.st = st;
-  $("#crumb").textContent = `${st.name} · 辞書を改善`;
+  setCrumbProject(st.name);
   renderOntoLayers(); renderCoverage(); renderRebuild(); renderCandTabs(); renderCands(); renderAdopted();
   const busy = st.status && !["done", "error"].includes(st.status.stage);
   if (busy || st.candidates.state === "computing") O.poll = setTimeout(() => { if (!$("#viewOnto").hidden) loadOnto(); }, 3000);
@@ -674,10 +852,10 @@ function renderOntoLayers() {
   $("#ontoLayers").innerHTML = `<h3>2 つの層</h3>
     <div>共通辞書: <b>${esc(st.base.label)}</b>${st.base.label.includes(st.base.version) ? "" : " " + esc(st.base.version)}（概念 ${st.base.n_concepts}）</div>
     ${st.base.modules ? `<table class="cov" style="margin:6px 0"><tr><th>分野別辞書</th><th class="num">概念</th><th class="num">使った文書</th></tr>${st.base.modules.map(m => `<tr><td title="${esc(m.routes.join(", "))}">${esc(m.label)}</td><td class="num">${m.concepts}</td><td class="num">${m.id === "upper" ? "すべて" : m.docs}</td></tr>`).join("")}</table><p class="note">文書の IPC・FI を見て、使う分野別辞書を切り替えます（どれにも当たらない文書はすべての分野別辞書）。</p>` : ""}
-    <div>このマップの追加語（下書き）: 新しい概念 <b>${e.concepts.length}</b> · 別名 <b>${e.aliases.length}</b> · 無視 ${e.ignored.length}</div>
+    <div>プロジェクト辞書（下書き）: 新しい概念 <b>${e.concepts.length}</b> · 別名 <b>${e.aliases.length}</b> · 無視 ${e.ignored.length}</div>
     <p class="note">いまの地図: ${esc(ontoLabel(L))}</p>
     ${st.dirty && st.built.use_extension ? `<p class="note warn">下書きの変更は、まだ地図に反映されていません。</p>` : ""}
-    ${st.common_upgrade && st.common_upgrade.latest > st.common_upgrade.current ? `<p class="note warn">共通辞書「${esc(st.common_upgrade.name)}」の新しい版 v${st.common_upgrade.latest} が出ています（いまは v${st.common_upgrade.current}）。${st.common_upgrade.notes.map(n => esc(n.note)).filter(Boolean).join(" / ")}</p><button class="btn small" id="doUpgrade" type="button">新しい版に切り替えて再計算</button><p class="note">切り替えると、追加語のうち共通辞書に入ったものはこのマップの追加語から外します。</p>` : ""}`;
+    ${st.common_upgrade && st.common_upgrade.latest > st.common_upgrade.current ? `<p class="note warn">共通辞書「${esc(st.common_upgrade.name)}」の新しい版 v${st.common_upgrade.latest} が出ています（いまは v${st.common_upgrade.current}）。${st.common_upgrade.notes.map(n => esc(n.note)).filter(Boolean).join(" / ")}</p><button class="btn small" id="doUpgrade" type="button">新しい版に切り替えて再計算</button><p class="note">切り替えると、追加語のうち共通辞書に入ったものはプロジェクト辞書から外します。</p>` : ""}`;
   const ub = $("#doUpgrade");
   if (ub) ub.onclick = async () => {
     await api(`/api/projects/${O.pid}/rebuild`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({use_extension: true, upgrade_common: true})});
@@ -691,7 +869,7 @@ function renderCoverage() {
     return `<tr><td>${esc(c.base[k].label)}</td><td class="num">${c.base[k].n}</td><td class="num">${pct(b)}</td><td class="num ${d != null && b != null && d < b ? "better" : ""}">${pct(d)}</td></tr>`;
   }).join("");
   $("#ontoCoverage").innerHTML = `<h3>概念を抽出できなかった割合</h3>
-    <table class="cov"><tr><th>段落</th><th class="num">文書</th><th class="num">共通辞書だけ</th><th class="num">＋このマップの追加語</th></tr>${rows}</table>
+    <table class="cov"><tr><th>段落</th><th class="num">文書</th><th class="num">共通辞書だけ</th><th class="num">＋プロジェクト辞書</th></tr>${rows}</table>
     <p class="note">段落が空の文書は数えません。低いほど、その段落の中身を関係として拾えています。</p>
     ${shadowNote()}`;
 }
@@ -707,10 +885,10 @@ function renderRebuild() {
   const st = O.st, busy = st.status && !["done", "error"].includes(st.status.stage);
   const useExt = st.built.use_extension;
   $("#ontoRebuild").innerHTML = `<h3>変更を反映して再計算</h3>
-    <label><input type="radio" name="useExt" value="1" ${useExt ? "checked" : ""}> 共通辞書＋このマップの追加語</label>
+    <label><input type="radio" name="useExt" value="1" ${useExt ? "checked" : ""}> 共通辞書＋プロジェクト辞書</label>
     <label><input type="radio" name="useExt" value="0" ${useExt ? "" : "checked"}> 共通辞書だけ（追加語を使わない）</label>
     ${busy ? `<div class="bar" style="margin-top:8px"><span style="width:${Math.round((st.status.progress || 0) * 100)}%"></span></div><p class="note">${esc(st.status.message || "")}</p>`
-      : `<button class="btn primary small" id="doRebuild" type="button" style="margin-top:8px">再計算する</button><p class="note">このマップの追加語が前の版から変わっていれば、版を 1 つ上げて控えを残します。</p>`}`;
+      : `<button class="btn primary small" id="doRebuild" type="button" style="margin-top:8px">再計算する</button><p class="note">プロジェクト辞書が前の版から変わっていれば、版を 1 つ上げて控えを残します。</p>`}`;
   const b = $("#doRebuild");
   if (b) b.onclick = async () => {
     const use = document.querySelector("input[name=useExt]:checked").value === "1";
@@ -727,7 +905,7 @@ function renderCandTabs() {
   const cd = O.st.candidates;
   $("#candInfo").innerHTML = cd.state === "computing" ? "探しています…（1 分ほど）"
     : cd.state === "error" ? `探せませんでした <button class="btn ghost small" id="recand" type="button">もう一度探す</button>`
-    : `${esc(cd.computed || "")} にこのマップの追加語 v${cd.extension_version ?? 0} の下書きで探した結果 · 出た文書数の多い順 <button class="btn ghost small" id="recand" type="button">今の下書きで探し直す</button>`;
+    : `${esc(cd.computed || "")} にプロジェクト辞書 v${cd.extension_version ?? 0} の下書きで探した結果 · 出た文書数の多い順 <button class="btn ghost small" id="recand" type="button">今の下書きで探し直す</button>`;
   const r = $("#recand");
   if (r) r.onclick = async () => { $("#candInfo").textContent = "探しています…（1 分ほど）"; await api(`/api/projects/${O.pid}/ontology/candidates`, {method: "POST"}); loadOnto(); };
 }
@@ -800,7 +978,7 @@ async function openCommonList() {
   const [onts, mine] = await Promise.all([api("/api/ontologies"), api("/api/common")]);
   const bundled = onts.filter(o => o.bundled);
   $("#commonBox").innerHTML = `<h1>共通辞書を改善</h1>
-    <p class="lead">共通辞書は、関係の近さを測るときに使う辞書です。課題・解決手段・用途の概念と別名を、分野別辞書に分けて持ちます。同梱のものは直せないので、複製してから育ててください。直した下書きは、検査を通して「版」として保存すると、マップで選べるようになります。マップは作ったときの版に固定され、新しい版には、マップの「辞書を改善」から切り替えます。</p>
+    <p class="lead">共通辞書は、関係の近さを測るときに使う辞書です。課題・解決手段・用途の概念と別名を、分野別辞書に分けて持ちます。同梱のものは直せないので、複製してから育ててください。直した下書きは、検査を通して「版」として保存すると、プロジェクトで選べるようになります。プロジェクトは作ったときの版に固定され、新しい版には、プロジェクトの「辞書を改善」から切り替えます。</p>
     <h2>自分の共通辞書</h2>
     ${mine.length ? `<div class="project-list">${mine.map(m => `<div class="card"><h3>${esc(m.name)}</h3>
       <div class="meta">元: ${esc(m.based_on_label)} · 作成 ${esc(m.created)}</div>
@@ -813,7 +991,7 @@ async function openCommonList() {
     <p class="error" id="cErr"></p>`;
   $("#commonBox").querySelectorAll("[data-open]").forEach(b => b.onclick = () => { location.hash = "#/common/" + b.dataset.open; });
   $("#commonBox").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-    if (!confirm("この共通辞書を削除します。保存した版を使っているマップは再計算できなくなります。よろしいですか？")) return;
+    if (!confirm("この共通辞書を削除します。保存した版を使っているプロジェクトは再計算できなくなります。よろしいですか？")) return;
     await api(`/api/common/${b.dataset.del}`, {method: "DELETE"}); openCommonList();
   });
   $("#cCreate").onclick = async () => {
@@ -826,7 +1004,7 @@ async function openCommon(cid, params) {
   show("viewCommon");
   C.cid = cid;
   if (params && params.get("tab")) C.tab = params.get("tab");
-  $("#topActions").innerHTML = `<button class="btn small" id="toCList" type="button">共通辞書一覧</button><button class="btn small" id="backHome2" type="button">マップ一覧</button>`;
+  $("#topActions").innerHTML = `<button class="btn small" id="toCList" type="button">共通辞書一覧</button><button class="btn small" id="backHome2" type="button">プロジェクト一覧</button>`;
   $("#toCList").onclick = () => { location.hash = "#/common"; };
   $("#backHome2").onclick = () => { location.hash = "#/"; };
   await loadCommon();
@@ -917,11 +1095,11 @@ async function renderCConcepts() {
   });
 }
 async function renderCPromote() {
-  $("#cBody").innerHTML = `<p class="hint">この共通辞書を使うマップの追加語で採用された語のうち、まだ共通辞書に無いものです。多くのマップで採用された語ほど上に出ます。</p><div id="prBox" class="hint">集めています…</div>`;
+  $("#cBody").innerHTML = `<p class="hint">この共通辞書を使うプロジェクト辞書で採用された語のうち、まだ共通辞書に無いものです。多くのプロジェクトで採用された語ほど上に出ます。</p><div id="prBox" class="hint">集めています…</div>`;
   const rows = await api(`/api/common/${C.cid}/promotions`);
   const popts = await parentOptions();
-  if (!rows.length) { $("#prBox").innerHTML = `<p class="hint">候補はありません。この共通辞書の版を使うマップで、このマップの追加語に語を足すと出てきます。</p>`; return; }
-  $("#prBox").outerHTML = `<div class="table-wrap cand-wrap"><table class="ctable"><tr><th>語</th><th class="num">マップ</th><th>採用したマップ</th><th>どう入れるか</th></tr>
+  if (!rows.length) { $("#prBox").innerHTML = `<p class="hint">候補はありません。この共通辞書の版を使うプロジェクトで、プロジェクト辞書に語を足すと出てきます。</p>`; return; }
+  $("#prBox").outerHTML = `<div class="table-wrap cand-wrap"><table class="ctable"><tr><th>語</th><th class="num">プロジェクト</th><th>採用したプロジェクト</th><th>どう入れるか</th></tr>
     ${rows.map((r, i) => `<tr data-i="${i}"><td><b>${esc(r.term)}</b></td><td class="num">${r.n_maps}</td><td class="al">${esc(r.maps.join("、"))}</td>
       <td><div class="ops"><select data-k="mode"><option value="concept">新しい概念として</option><option value="alias" ${r.kind === "alias" ? "selected" : ""}>既存の概念の別名として</option></select>
       <select data-k="mod">${moduleOptions(r.target_module)}</select>
@@ -937,7 +1115,7 @@ async function renderCPromote() {
 }
 async function renderCCorpus() {
   const projects = await api("/api/projects");
-  $("#cBody").innerHTML = `<p class="hint">新しい分野別辞書を育てます。マップの文書のうち、その分野別辞書に振り分けられる文書から、いまの下書きで拾えないよく出る語を探します。目安は対象分野の特許 300〜400 件です（それ以上はほとんど増えません）。</p>
+  $("#cBody").innerHTML = `<p class="hint">新しい分野別辞書を育てます。プロジェクトの文書のうち、その分野別辞書に振り分けられる文書から、いまの下書きで拾えないよく出る語を探します。目安は対象分野の特許 300〜400 件です（それ以上はほとんど増えません）。</p>
     <div class="form-row"><select id="cpP">${projects.filter(p => (p.status || {}).stage === "done").map(p => `<option value="${esc(p.id)}">${esc(p.name)}（${p.n_docs} 件）</option>`).join("")}</select>
       <select id="cpM">${moduleOptions(C.st.modules.length > 1 ? C.st.modules[1].id : "upper")}</select><button class="btn primary small" id="cpGo">探す</button></div><div id="cpRes"></div>`;
   $("#cpGo").onclick = async () => {
@@ -1080,8 +1258,8 @@ function renderWizard() {
     return;
   }
   if (W.step === 4) {
-    box.innerHTML = wizHead() + `<p class="lead">作ったマップの文書に当てて、概念を抽出できなかった段落の割合を、そのマップが今使っている共通辞書と比べます（任意）。</p>
-      <div class="form-row"><select id="wProj"><option value="">マップを選ぶ…</option></select><button class="btn" id="wTry" type="button">試す</button></div><div id="wTrial"></div>` +
+    box.innerHTML = wizHead() + `<p class="lead">作ったプロジェクトの文書に当てて、概念を抽出できなかった段落の割合を、そのプロジェクトが今使っている共通辞書と比べます（任意）。</p>
+      <div class="form-row"><select id="wProj"><option value="">プロジェクトを選ぶ…</option></select><button class="btn" id="wTry" type="button">試す</button></div><div id="wTrial"></div>` +
       wizNav(true, "保存へ");
     api("/api/projects").then(ps => { $("#wProj").innerHTML += ps.filter(p => (p.status || {}).stage === "done").map(p => `<option value="${esc(p.id)}">${esc(p.name)}（${p.n_docs} 件）</option>`).join(""); });
     $("#wTry").onclick = async () => {
@@ -1093,7 +1271,7 @@ function renderWizard() {
         ${Object.keys(t.draft).map(k => `<tr><td>${esc(t.draft[k].label)}</td><td class="num">${t.draft[k].n}</td><td class="num">${pct(t.current[k].rate)}</td><td class="num ${t.draft[k].rate != null && t.current[k].rate != null && t.draft[k].rate < t.current[k].rate ? "better" : ""}">${pct(t.draft[k].rate)}</td></tr>`).join("")}</table>
         <p class="note">文書の振り分け: ${Object.entries(t.routes).map(([k, v]) => `${esc(k)} ${v} 件`).join("、")}。低いほど、その段落の中身を拾えています。</p>
         <div class="box" style="margin-top:8px"><h3>抽出できない語を足す（おすすめ）</h3>
-          <p class="note">AI の下書きは、本文によく出る書き方（「電池」「二次電池」「基板」など）が抜けやすく、そのままだと概念を抽出できない段落が多くなります（電池・半導体の試しで、用途の段落の 6〜7 割で概念を抽出できませんでした）。保存の前に、このマップの文書から拾えない語を見て足してください。</p>
+          <p class="note">AI の下書きは、本文によく出る書き方（「電池」「二次電池」「基板」など）が抜けやすく、そのままだと概念を抽出できない段落が多くなります（電池・半導体の試しで、用途の段落の 6〜7 割で概念を抽出できませんでした）。保存の前に、このプロジェクトの文書から拾えない語を見て足してください。</p>
           <a class="btn small" href="#/common/${esc(W.imp.id)}?tab=corpus">「文書から足す」を開く（下書きのまま。保存は「概要と保存」から）</a></div>`;
     };
     $("#wBack").onclick = () => { W.step = 3; renderWizard(); };
@@ -1101,7 +1279,7 @@ function renderWizard() {
     return;
   }
   if (W.step === 5) {
-    box.innerHTML = wizHead() + `<p class="lead">名前を付けて v1 として保存すると、新しいマップときに選べるようになります。保存したあとも「共通辞書一覧」から育てられます。</p>
+    box.innerHTML = wizHead() + `<p class="lead">名前を付けて v1 として保存すると、新規プロジェクトを作るときに選べるようになります。保存したあとも「共通辞書一覧」から育てられます。</p>
       <label class="lb" for="wPubName">名前</label><input type="text" id="wPubName" class="wide" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 9px">
       <label class="lb" for="wNote">メモ（任意）</label><input type="text" id="wNote" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 9px" placeholder="例: Claude に下書きさせ、外したもの 12 件">
       <p class="error" id="wErr2"></p>` + wizNav(true, "v1 として保存");
@@ -1113,7 +1291,7 @@ function renderWizard() {
         await post(`/api/common/${W.imp.id}/publish`, {note: $("#wNote").value});
         const id = W.imp.id;
         Object.assign(W, {step: 1, mode: "", prompt: "", imp: null, trial: null});
-        $("#wizBox").innerHTML = wizHead() + `<p class="lead">保存しました。</p><div class="actions" style="justify-content:flex-start"><a class="btn primary" href="#/new">この共通辞書で新しいマップ</a><a class="btn" href="#/common/${esc(id)}">共通辞書を改善</a></div>`;
+        $("#wizBox").innerHTML = wizHead() + `<p class="lead">保存しました。</p><div class="actions" style="justify-content:flex-start"><a class="btn primary" href="#/new">この共通辞書で新規プロジェクト</a><a class="btn" href="#/common/${esc(id)}">共通辞書を改善</a></div>`;
       } catch (e) { $("#wErr2").textContent = e.message; }
     };
   }
@@ -1136,22 +1314,20 @@ const ST_LEAD = {
 
 async function openStats(pid, params = new URLSearchParams()) {
   show("viewStats");
+  try { await pfLoad(pid); } catch (_) {}
   $("#stDrawer").hidden = true;
   if (ST.pid !== pid || !ST.data) {
     $("#stGrid").innerHTML = `<p class="hint">集計しています…</p>`;
-    $("#stKpis").innerHTML = ""; $("#stFilter").innerHTML = ""; $("#stTabs").innerHTML = "";
+    $("#stKpis").innerHTML = ""; $("#stFilter").innerHTML = "";
     try { ST.data = await api(`/api/projects/${pid}/stats`); } catch (e) { $("#stGrid").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
-    ST.pid = pid; ST.f = {usage: "", y0: "", y1: "", app: ""}; ST.cmp = {apps: []};
+    ST.pid = pid; ST.f = {usage: ""}; ST.cmp = {apps: []};
   }
   const t = params.get("tab");
   ST.tab = ST_TABS.some(([k]) => k === t) ? t : "all";
   const D = ST.data;
-  $("#crumb").textContent = D.name + " · 統計";
+  setCrumbProject(D.name);
   $("#topActions").innerHTML = "";
-  $("#stLead").textContent = `${D.name}。${ST_LEAD[ST.tab](D.ontology || "—")}`;
-  $("#stToMap").onclick = () => { location.hash = "#/map/" + pid; };
-  $("#stTabs").innerHTML = ST_TABS.map(([k, lab]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${ST.tab === k}">${lab}</button>`).join("");
-  $("#stTabs").querySelectorAll("button").forEach(b => b.onclick = () => { location.hash = `#/stats/${pid}?tab=${b.dataset.tab}`; });
+  $("#stLead").textContent = ST_LEAD[ST.tab](D.ontology || "—");
   renderStFilter();
   renderStats();
 }
@@ -1159,9 +1335,8 @@ async function openStats(pid, params = new URLSearchParams()) {
 // 画面の幅が変わったら描き直す（年の棒グラフは画面の幅で描くため）
 window.addEventListener("resize", () => { if (!$("#viewStats").hidden && ST.data) { clearTimeout(ST.rt); ST.rt = setTimeout(renderStats, 200); } });
 function stDocs() {
-  const f = ST.f, y0 = +f.y0 || -Infinity, y1 = +f.y1 || Infinity, app = norm(f.app);
-  return ST.data.docs.filter(d => (!f.usage || d.usage.includes(f.usage)) && (d.year == null ? !(f.y0 || f.y1) : d.year >= y0 && d.year <= y1)
-    && (!app || d.applicants.some(a => norm(a).includes(app))));
+  const f = ST.f;  // 用途はこの画面だけの条件。出願年・出願人・IPC・キーワードは共通の絞り込み
+  return ST.data.docs.filter(d => (!f.usage || d.usage.includes(f.usage)) && pfTest(d));
 }
 const stLabel = c => (ST.data.concepts[c] || {}).label || c;
 const stGeneric = c => !!(ST.data.concepts[c] || {}).generic;
@@ -1177,15 +1352,21 @@ function renderStFilter() {
   const years = D.docs.map(d => d.year).filter(y => y != null);
   $("#stFilter").innerHTML = `
     <label>用途<select id="stUsage"><option value="">すべて</option>${usages.map(u => `<option value="${esc(u.k)}" ${u.k === f.usage ? "selected" : ""}>${esc(u.k)}（${u.n}）</option>`).join("")}</select></label>
-    <label>出願年<input id="stY0" type="number" placeholder="${years.length ? Math.min(...years) : ""}" value="${esc(f.y0)}"> 〜 <input id="stY1" type="number" placeholder="${years.length ? Math.max(...years) : ""}" value="${esc(f.y1)}"></label>
-    <label>出願人<input id="stApp" type="text" list="stAppList" placeholder="名前の一部" value="${esc(f.app)}"></label>
+    <label>出願年<input id="stY0" type="number" placeholder="${years.length ? Math.min(...years) : ""}" value="${esc(PF.f.y0)}"> 〜 <input id="stY1" type="number" placeholder="${years.length ? Math.max(...years) : ""}" value="${esc(PF.f.y1)}"></label>
+    <label>出願人<input id="stApp" type="text" list="stAppList" placeholder="名前の一部" value="${esc(PF.f.app)}"></label>
+    <label title="すべての IPC のどれかの前方一致（IPC の無い特許は FI）">IPC<input id="stIpc" type="text" placeholder="例: H04W" value="${esc(PF.f.ipc)}"></label>
+    <label title="空白で区切るとすべてを含む。名称と要約から探す">キーワード<input id="stQ" type="text" placeholder="名称・要約" value="${esc(PF.f.q)}"></label>
     <datalist id="stAppList">${stCount(D.docs, "applicants").slice(0, 200).map(a => `<option value="${esc(a.k)}">`).join("")}</datalist>
     <label class="chk"><input type="checkbox" id="stGen" ${ST.gen ? "checked" : ""}> 一般的な概念も数える</label>
     <button class="btn ghost small" id="stClear" type="button">条件を消す</button>`;
-  const upd = () => { ST.f = {usage: $("#stUsage").value, y0: $("#stY0").value, y1: $("#stY1").value, app: $("#stApp").value}; ST.gen = $("#stGen").checked; renderStats(); };
-  for (const id of ["#stUsage", "#stY0", "#stY1", "#stApp", "#stGen"]) $(id).onchange = upd;
-  $("#stApp").oninput = () => { clearTimeout(ST.t); ST.t = setTimeout(upd, 250); };
-  $("#stClear").onclick = () => { ST.f = {usage: "", y0: "", y1: "", app: ""}; ST.gen = false; renderStFilter(); renderStats(); };
+  const upd = () => {
+    ST.f = {usage: $("#stUsage").value}; ST.gen = $("#stGen").checked;
+    pfSet({y0: $("#stY0").value, y1: $("#stY1").value, app: $("#stApp").value.trim(), ipc: $("#stIpc").value.trim(), q: $("#stQ").value.trim()});
+    renderStats();
+  };
+  for (const id of ["#stUsage", "#stY0", "#stY1", "#stApp", "#stIpc", "#stQ", "#stGen"]) $(id).onchange = upd;
+  for (const id of ["#stApp", "#stIpc", "#stQ"]) $(id).oninput = () => { clearTimeout(ST.t); ST.t = setTimeout(upd, 250); };
+  $("#stClear").onclick = () => { ST.f = {usage: ""}; ST.gen = false; PF.f = PF_EMPTY(); renderPfChip(); renderStFilter(); renderStats(); };
 }
 
 // 部品: 横棒のランキング（左が基線。値と割合を棒の右に）
@@ -1511,6 +1692,182 @@ function stDrawer(set) {
     <ol class="st-docs">${docs.map(d => `<li><a href="#/map/${esc(ST.pid)}?sel=${esc(d.id)}">${esc(d.title)}</a>
       <div class="hint">${esc(d.applicants.slice(0, 2).join("、"))}${d.applicants.length > 2 ? " ほか" : ""} · ${d.year ?? "—"} · ${esc(d.pub)}</div></li>`).join("")}</ol>`;
   $("#stClose").onclick = () => { dr.hidden = true; };
+}
+
+
+
+// ---------- 埋め込みのページ（技術クラスタマップ・出願動向・技術用語分析） ----------
+// サーバーが patentmap でプロジェクトごとに HTML を作り（/studio/<id>/...）、ここではそれを枠の中に出す。
+const SD = {pid: null, timer: null, tab: "map", pages: []};
+async function openStudio(pid, qs) {
+  show("viewStudio");
+  SD.pid = pid; SD.tab = qs.get("tab") || "map";
+  clearTimeout(SD.timer);
+  let meta = null;
+  try { meta = (await api("/api/projects")).find(p => p.id === pid); } catch (_) {}
+  setCrumbProject(meta ? meta.name : "");
+  $("#topActions").innerHTML = "";
+  try { await pfLoad(pid); } catch (_) {}
+  $("#sdRebuild").onclick = async () => { if (!confirm("分析を作り直します（数十秒〜数分かかります）。よろしいですか？")) return;
+    await post(`/api/projects/${pid}/studio`, {force: true}); pollStudio(); };
+  pollStudio(true);
+}
+async function pollStudio(first) {
+  const pid = SD.pid;
+  let st;
+  try { st = await api(`/api/projects/${pid}/studio`); } catch (e) { $("#sdError").textContent = e.message; return; }
+  if (first && st.stage === "none") st = await post(`/api/projects/${pid}/studio`, {});  // 初めて開いたときに作り始める
+  SD.pages = st.pages || [];
+  const busy = ["queued", "running"].includes(st.stage);
+  $("#sdProgress").hidden = !(busy || st.stage === "error");
+  $("#sdProgTitle").textContent = st.stage === "error" ? "分析を作れませんでした" : "分析を作っています";
+  $("#sdBar").style.width = `${Math.round((st.progress || 0) * 100)}%`;
+  $("#sdMsg").textContent = st.message || "";
+  $("#sdError").textContent = st.error || "";
+  $("#sdRebuild").disabled = busy;
+  renderStudioTabs(st);
+  if (busy) { SD.timer = setTimeout(() => pollStudio(false), 1500); return; }
+}
+function renderStudioTabs(st) {
+  const pages = SD.pages, cur = pages.find(p => p.key === SD.tab) || pages[0];
+  $("#sdDesc").textContent = cur ? cur.desc : "";
+  const frame = $("#sdFrame");
+  if (cur && cur.ready && st.stage === "done") {
+    // 枠の中では、アプリの見出しと重なるページの見出しを隠す（embed=1）。別の窓では見出しごと出す
+    const url = `/studio/${SD.pid}/${cur.file}?v=${encodeURIComponent(st.updated || "")}`;
+    const full = url + "&embed=1" + pfQuery(cur.key);
+    if (frame.dataset.src !== full) { frame.src = full; frame.dataset.src = full; }
+    SD.cur = cur.key;
+    frame.hidden = false; $("#sdOpen").href = url; $("#sdOpen").hidden = false;
+  } else { frame.hidden = true; $("#sdOpen").hidden = true; }
+}
+// 枠の中のページに渡す共通の絞り込み（そのページで効くものだけ）
+function pfQuery(key) {
+  const sup = PF_SUPPORT[key === "map" ? "cluster" : key] || [], f = PF.f, q = [];
+  if (sup.includes("y0")) { if (f.y0) q.push("y0=" + encodeURIComponent(f.y0)); if (f.y1) q.push("y1=" + encodeURIComponent(f.y1)); }
+  for (const k of ["app", "ipc", "q"]) if (sup.includes(k) && f[k]) q.push(k + "=" + encodeURIComponent(f[k]));
+  return q.length ? "&" + q.join("&") : "";
+}
+// 枠の中のページで絞り込みを変えたら、共通の絞り込みに写す（同じ出どころ・この枠からの知らせだけを受ける）
+window.addEventListener("message", e => {
+  const frame = $("#sdFrame");
+  if (e.origin !== location.origin || e.source !== frame.contentWindow || !e.data || e.data.kss !== "filter") return;
+  const sup = PF_SUPPORT[SD.cur === "map" ? "cluster" : SD.cur] || [], f = e.data.f || {}, patch = {};
+  if (sup.includes("y0")) { patch.y0 = f.y0 ?? ""; patch.y1 = f.y1 ?? ""; }
+  for (const k of ["app", "ipc", "q"]) if (sup.includes(k)) patch[k] = f[k] ?? "";
+  pfSet(patch);
+  frame.dataset.src = frame.src;  // 枠を読み直さない
+});
+
+// ---------- 技術探索: 異分野・異用途の類似技術（左に組の一覧、右に 2 件の比較） ----------
+const EX = {pid: null, list: null, q: "", ok: false, cur: null};
+async function openExplore(pid, qs) {
+  show("viewExplore");
+  $("#topActions").innerHTML = "";
+  if (EX.pid !== pid) { EX.pid = pid; EX.list = null; EX.cur = null; $("#exRows").innerHTML = `<p class="hint">読み込んでいます…</p>`; $("#exDetail").innerHTML = ""; }
+  try { await Promise.all([loadMap(pid), pfLoad(pid)]); if (!EX.list) EX.list = await api(`/api/projects/${pid}/bridges?limit=120`); }
+  catch (e) { $("#exRows").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  setCrumbProject(S.map.name);
+  const pair = qs.get("pair");  // 技術マップの比較から戻ったときは、その組を選んだ状態にする
+  if (pair) {
+    const k = EX.list.findIndex(b => `${S.map.docs[b.a].id},${S.map.docs[b.b].id}` === pair);
+    if (k >= 0) { EX.cur = k; if (!exRows().some(r => r.k === k)) { EX.q = ""; EX.ok = false; } }  // 絞り込みで隠れていたら外す
+  }
+  $("#exQ").value = EX.q; $("#exOk").checked = EX.ok;
+  renderExRows(); renderExDetail();
+}
+$("#exQ").oninput = e => { EX.q = e.target.value; renderExRows(); };
+$("#exOk").onchange = e => { EX.ok = e.target.checked; renderExRows(); };
+function exRows() {
+  const q = norm(EX.q).trim();
+  return EX.list.map((b, k) => ({b, k})).filter(({b}) => {
+    if (EX.ok && b.use_status !== "ok") return false;
+    if (pfActive() && !(pfTest(S.map.docs[b.a]) && pfTest(S.map.docs[b.b]))) return false;  // 共通の絞り込みは 2 件とも
+    if (!q) return true;
+    const A = S.map.docs[b.a], B = S.map.docs[b.b];
+    return norm([A.title, B.title, ...b.shared.problem, ...b.shared.solution, ...b.ua, ...b.ub].join(" ")).includes(q);
+  });
+}
+function renderExRows() {
+  if (!EX.list) return;
+  const rows = exRows();
+  $("#exCount").innerHTML = `${rows.length} 組${rows.length !== EX.list.length ? `（全 ${EX.list.length} 組中）` : ""}・技術関係の類似度の高い順 <button class="linkbtn" id="exCsv" type="button">CSV で保存</button>`;
+  $("#exCsv").onclick = () => saveCsv([...condRows([["画面", "技術探索 › 異分野・異用途の類似技術"], ["この画面の条件", [EX.q && `名称・概念「${EX.q}」`, EX.ok && "用途が用途の文で確かめられた組だけ"].filter(Boolean).join("・") || "なし"]]),
+    ["順位", "A 公報番号", "A 名称", "B 公報番号", "B 名称", "共通する課題", "共通する解決手段", "A の IPC の用途", "B の IPC の用途", "技術関係の類似度", "意味の順位", "用途の確認"],
+    ...rows.map(({b}, n) => { const A = S.map.docs[b.a], B = S.map.docs[b.b];
+      return [n + 1, A.pub, A.title, B.pub, B.title, b.shared.problem.join("・"), b.shared.solution.join("・"), b.ua.join("・"), b.ub.join("・"), b.rel.toFixed(3), b.emb_rank + 1,
+        b.use_status === "ok" ? "用途文に記載あり" : b.use_status === "weak" ? "周辺段落から抽出・要確認" : ""]; })], "bridges.csv");
+  const st = u => u === "ok" ? `<span class="utag ok">用途文に記載あり</span>` : u === "weak" ? `<span class="utag weak">周辺段落から抽出・要確認</span>` : "";
+  $("#exRows").innerHTML = rows.map(({b, k}) => { const A = S.map.docs[b.a], B = S.map.docs[b.b];
+    return `<div class="bridge-row${k === EX.cur ? " on" : ""}" data-k="${k}" tabindex="0" role="button" aria-pressed="${k === EX.cur}"><div class="ttl">${esc(A.title)}<br>× ${esc(B.title)}</div>
+      <dl class="kv2"><dt>共通する課題</dt><dd>${esc(b.shared.problem.join("・") || "—")}</dd><dt>共通する解決手段</dt><dd>${esc(b.shared.solution.join("・") || "—")}</dd>
+      <dt>IPC の用途</dt><dd>${esc(b.ua.join("・"))} ／ ${esc(b.ub.join("・"))}</dd><dt>技術関係の類似度</dt><dd>${b.rel.toFixed(2)}（意味では ${b.emb_rank + 1} 位） ${st(b.use_status)}</dd></dl></div>`; }).join("")
+    || `<p class="hint">条件に合う組がありません。</p>`;
+  $("#exRows").querySelectorAll(".bridge-row").forEach(r => {
+    const go = () => { EX.cur = +r.dataset.k; renderExRows(); renderExDetail(); };
+    r.onclick = go; r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  });
+}
+async function renderExDetail() {
+  const box = $("#exDetail");
+  if (!EX.list) return;
+  if (EX.cur == null) {
+    box.innerHTML = `<div class="ex-empty"><div class="side-kicker">2 件の比較</div><h2>組を選んでください</h2><p class="hint">左の一覧から組を選ぶと、2 件の特許を並べて、共通する課題・解決手段、それぞれの用途、一致した技術関係と根拠の原文、片方にだけある概念を出します。</p></div>`;
+    return;
+  }
+  const k = EX.cur, br = EX.list[k], a = S.map.docs[br.a], b = S.map.docs[br.b];
+  box.innerHTML = `<div class="ex-dhead"><div><div class="side-kicker">2 件の比較</div><h2>${esc(a.title)}<br><span class="x">×</span> ${esc(b.title)}</h2></div>
+    <a class="btn small" href="#/map/${esc(S.pid)}?m=rel&cmp=${esc(a.id)},${esc(b.id)}" title="技術関係マップで 2 件の位置と、近い特許を見る">技術マップで見る</a></div>
+    <div id="exBody"><p class="hint">読み込んでいます…</p></div>`;
+  let ex;
+  try { ex = await api(`/api/projects/${S.pid}/explain?a=${a.id}&b=${b.id}`); } catch (e) { $("#exBody").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  if (EX.cur !== k) return;
+  $("#exBody").innerHTML = compareHtml(ex, a, b);
+  bindWhy(() => renderExDetail(), box);
+}
+
+// ---------- データ・設定 ----------
+const FIELD_LAB = {title: "名称", abstract: "要約", applicants: "出願人", filing_date: "出願日", ipc: "IPC", fi: "FI", pub_number: "公報番号",
+  claim1: "請求項", problem: "課題", solution: "解決手段", use: "用途", effect: "効果", doc_id: "文献番号", description: "明細書"};
+async function openSettings(pid) {
+  show("viewSettings");
+  $("#topActions").innerHTML = "";
+  const box = $("#setBox");
+  box.innerHTML = `<p class="hint">読み込んでいます…</p>`;
+  let meta, sd = null, L = null, usage = "";
+  try { meta = (await api("/api/projects")).find(p => p.id === pid); } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  if (!meta) { box.innerHTML = `<p class="error">プロジェクトが見つかりません。</p>`; return; }
+  setCrumbProject(meta.name);
+  const st = meta.status || {};
+  try { sd = await api(`/api/projects/${pid}/studio`); } catch (_) {}
+  if (st.stage === "done") { try { await loadMap(pid); L = S.map.ontology_layers; usage = S.map.usage_source; } catch (_) {} }
+  const cols = Object.entries(meta.mapping || {}).filter(([, v]) => v);
+  box.innerHTML = `<h1>データ・設定</h1>
+    <div class="set-grid">
+      <section class="box"><h3>元のデータ</h3><dl class="kv">
+        <dt>名前</dt><dd>${esc(meta.name)}</dd><dt>元のファイル</dt><dd>${esc(meta.source_file || "—")}</dd>
+        <dt>件数</dt><dd>${esc(meta.n_docs)} 件</dd><dt>作成</dt><dd>${esc(meta.created || "—")}</dd>
+        <dt>計算の状態</dt><dd>${esc(st.message || st.stage || "—")}</dd></dl></section>
+      <section class="box"><h3>列の対応</h3>
+        <table class="cov"><tr><th>項目</th><th>元のファイルの列</th></tr>${cols.map(([k, v]) => `<tr><td>${esc(FIELD_LAB[k] || k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+        <p class="note">列の対応を変えるときは、同じファイルで新規プロジェクトを作り直してください。</p></section>
+      <section class="box"><h3>辞書と用途の判定</h3><dl class="kv">
+        <dt>共通辞書</dt><dd>${esc(L ? ontoLabel(L) : (meta.ontology || "—"))}</dd><dt>用途の判定</dt><dd>${esc(usage || "—")}</dd></dl>
+        <a class="btn small" href="#/onto/${esc(pid)}">プロジェクト辞書を開く</a></section>
+      <section class="box"><h3>計算し直す</h3>
+        <p class="note"><b>技術マップ</b>: 取り込んだ文書から、意味・技術関係の近さと地図を計算し直します（数分かかります）。</p>
+        <button class="btn small" id="setRerun" type="button">技術マップを計算し直す</button>
+        <p class="note" style="margin-top:12px"><b>分析結果</b>: 技術クラスタマップ・出願動向・技術用語分析を作り直します（数十秒〜数分）。${sd && sd.updated ? `前回は ${esc(sd.updated)}。` : ""}</p>
+        <button class="btn small" id="setStudio" type="button">分析結果を作り直す</button></section>
+      <section class="box danger-zone"><h3>削除</h3><p class="note">取り込んだ一覧と計算結果を消します。元のファイルは消えません。</p>
+        <button class="btn small danger" id="setDel" type="button">このプロジェクトを削除</button></section>
+    </div>`;
+  const forget = () => { S.map = null; S.pid = null; ST.data = null; ST.pid = null; EX.pid = null; };
+  $("#setRerun").onclick = async () => { if (!confirm("技術マップを計算し直します。数分かかり、その間は地図を開けません。よろしいですか？")) return;
+    await api(`/api/projects/${pid}/rerun`, {method: "POST"}); forget(); location.hash = "#/"; };
+  $("#setStudio").onclick = async () => { await post(`/api/projects/${pid}/studio`, {force: true}); location.hash = `#/studio/${pid}?tab=map`; };
+  $("#setDel").onclick = async () => { if (!confirm("このプロジェクトを削除します。取り込んだ一覧と計算結果も消えます。よろしいですか？")) return;
+    await api(`/api/projects/${pid}`, {method: "DELETE"}); forget(); location.hash = "#/"; };
 }
 
 // すべての定義のあとで、今の URL の画面を開く

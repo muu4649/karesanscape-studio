@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.6.0"
 
 
 def _free(host: str, port: int) -> bool:
@@ -55,7 +55,7 @@ def serve(host: str = "127.0.0.1", port: int | None = None, open_browser: bool =
         threading.Thread(target=announce, daemon=True).start()
         if parent_pid:
             threading.Thread(target=watch_parent, daemon=True).start()
-        print(f"OntoMap: http://127.0.0.1:{p}/  (保存先 {home()})", flush=True)
+        print(f"KareSanScape Studio: http://127.0.0.1:{p}/  (保存先 {home()})", flush=True)
         server.run(sockets=[sock])
         return
     port = port or 8800
@@ -68,13 +68,13 @@ def serve(host: str = "127.0.0.1", port: int | None = None, open_browser: bool =
         import webbrowser
 
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
-    print(f"OntoMap: {url}  (保存先 {home()})  止めるには Ctrl+C", flush=True)
+    print(f"KareSanScape Studio: {url}  (保存先 {home()})  止めるには Ctrl+C", flush=True)
     uvicorn.run(app, host=host, port=port, log_level="warning")
 
 
 def main(argv: list[str] | None = None) -> int:
     """エントリポイント。"""
-    ap = argparse.ArgumentParser(prog="ontomap-app", description="特許俯瞰マップ（OntoMap）")
+    ap = argparse.ArgumentParser(prog="ontomap-app", description="特許俯瞰マップ（KareSanScape Studio）")
     ap.add_argument("--version", action="version", version=VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sp = sub.add_parser("serve", help="画面を開く")

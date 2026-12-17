@@ -1,0 +1,1404 @@
+# 生成AI 特許用オントロジー genai-0.1（課題・解決手段・用途の語の辞書）。2026-12-17 作成。
+# 木は config/genai/genai_v0_1.tree、作り方は scripts/build_ontology_genai.py、記録は docs/ontology/genai-0.1.md。
+# 概念 124（課題 42・解決手段 53・用途 29。中間 18・末端 106）、別名 735。述語は技術オントロジーの上層（config/modules/upper.yaml）と同じ。
+version: genai-0.1
+top_types:
+- id: P
+  label: 課題
+- id: M
+  label: 解決手段
+- id: U
+  label: 用途
+predicates:
+- id: addresses
+  label: 手段が課題を解決する
+  group: reduce
+  polarity: -1
+- id: used_for
+  label: 手段が用途に使われる
+  group: apply
+  polarity: 0
+- id: arises_in
+  label: 課題が用途で問題になる
+  group: locate
+  polarity: 0
+- id: suppresses
+  label: 抑制する（互換）
+  group: reduce
+  polarity: -1
+- id: prevents
+  label: 防止する（互換）
+  group: reduce
+  polarity: -1
+- id: causes
+  label: 引き起こす（互換）
+  group: induce
+  polarity: 1
+- id: degrades
+  label: 劣化させる（互換）
+  group: induce
+  polarity: 1
+- id: applied_to
+  label: 適用先（互換）
+  group: locate
+  polarity: 0
+- id: occurs_in
+  label: 生じる場所（互換）
+  group: locate
+  polarity: 0
+concepts:
+- id: GP_quality
+  label: 出力品質の課題
+  aliases: []
+  parents:
+  - P
+- id: GP_accuracy
+  label: 精度
+  aliases:
+  - 高精度
+  - 正確
+  - 正答率
+  - 認識率
+  - 乖離
+  parents:
+  - GP_quality
+- id: GP_hallucination
+  label: ハルシネーション
+  aliases:
+  - 幻覚
+  - 誤った情報
+  - 事実と異なる
+  - 虚偽
+  - 誤情報
+  - 誤回答
+  - 誤り
+  parents:
+  - GP_quality
+- id: GP_relevance
+  label: 出力の適切さ
+  aliases:
+  - 適切な
+  - 適切に
+  - 的確
+  - 最適な回答
+  - 好適
+  - 有用な
+  - 意図に沿
+  - 最適な
+  - ミスマッチ
+  - ギャップ
+  - 似合
+  - 適切なタイミング
+  parents:
+  - GP_quality
+- id: GP_consistency
+  label: 一貫性
+  aliases:
+  - 整合性
+  - 矛盾
+  - 一貫した
+  - 再現性
+  - 安定的
+  - 安定して
+  parents:
+  - GP_quality
+- id: GP_naturalness
+  label: 自然さ
+  aliases:
+  - 自然な
+  - 人間らしい
+  - 違和感
+  - 人間味
+  parents:
+  - GP_quality
+- id: GP_diversity
+  label: 多様性
+  aliases:
+  - 多様な
+  - 多彩
+  - バリエーション
+  - 画一的
+  parents:
+  - GP_quality
+- id: GP_gen_quality
+  label: 生成物の品質
+  aliases:
+  - 品質
+  - 高品質
+  - 画質
+  - 音質
+  - 完成度
+  - クオリティ
+  parents:
+  - GP_quality
+- id: GP_reliability
+  label: 信頼性
+  aliases:
+  - 信頼度
+  - 信憑性
+  - 真偽
+  - 確からしさ
+  - 追跡可能
+  - トレーサビリティ
+  - 証明性
+  parents:
+  - GP_quality
+- id: GP_explain
+  label: 説明可能性
+  aliases:
+  - 説明可能
+  - 説明性
+  - 解釈性
+  - 解釈可能
+  - ブラックボックス
+  - 判断根拠
+  - 透明性
+  - 根拠
+  - 因果関係
+  parents:
+  - GP_quality
+- id: GP_performance
+  label: 性能
+  aliases:
+  - 性能向上
+  - 推論能力
+  - 能力を高め
+  - 能力の向上
+  - 機能向上
+  - 高度化
+  - パフォーマンス
+  - 効果が向上
+  - 分類効果
+  parents:
+  - GP_quality
+- id: GP_efficiency
+  label: 効率・負担の課題
+  aliases: []
+  parents:
+  - P
+- id: GP_eff
+  label: 業務効率
+  aliases:
+  - 効率
+  - 生産性
+  - 省力化
+  - 省人化
+  - 効果的
+  parents:
+  - GP_efficiency
+- id: GP_burden
+  label: 作業負担
+  aliases:
+  - 負担
+  - 手間
+  - 手作業
+  - 労力
+  - 煩雑
+  - 工数
+  - 人手
+  parents:
+  - GP_efficiency
+- id: GP_time
+  label: 時間短縮
+  aliases:
+  - 時間を短縮
+  - 時間を削減
+  - 短時間
+  - 待ち時間
+  - 所要時間
+  - 迅速
+  parents:
+  - GP_efficiency
+- id: GP_auto
+  label: 自動化
+  aliases:
+  - 自動で
+  - 自動的に
+  - 自律的に
+  parents:
+  - GP_efficiency
+- id: GP_ease
+  label: 容易さ
+  aliases:
+  - 容易に
+  - 簡易に
+  - 簡単に
+  - 手軽に
+  - 使いやすさ
+  - 簡便
+  - しやすく
+  - しやすい
+  - 気軽に
+  parents:
+  - GP_efficiency
+- id: GP_resource
+  label: 資源・費用の課題
+  aliases: []
+  parents:
+  - P
+- id: GP_compute
+  label: 計算コスト
+  aliases:
+  - 計算負荷
+  - 計算リソース
+  - 計算資源
+  - 処理負荷
+  - 演算量
+  - 計算量
+  - メモリ使用量
+  - 推論コスト
+  - トークン数
+  - 文字数制限
+  parents:
+  - GP_resource
+- id: GP_latency
+  label: 応答の遅延
+  aliases:
+  - 遅延
+  - レイテンシ
+  - 応答速度
+  - 処理速度
+  - 処理時間
+  - リアルタイム性
+  - 高速
+  - タイムリー
+  - 遅滞なく
+  - 適時
+  parents:
+  - GP_resource
+- id: GP_data_shortage
+  label: 学習データの不足
+  aliases:
+  - データ不足
+  - 学習データが不足
+  - 大量の教師データ
+  - 大量の学習データ
+  - アノテーション
+  - 少量のデータ
+  parents:
+  - GP_resource
+- id: GP_money
+  label: 費用
+  aliases:
+  - コスト
+  - 低コスト
+  - 安価
+  - 費用対効果
+  parents:
+  - GP_resource
+- id: GP_energy_saving
+  label: 省エネルギー
+  aliases:
+  - 省エネ
+  - 消費電力
+  - エネルギー効率
+  - 環境負荷
+  - 環境への影響
+  - 再生可能エネルギー
+  parents:
+  - GP_resource
+- id: GP_user
+  label: 利用者体験の課題
+  aliases: []
+  parents:
+  - P
+- id: GP_convenience
+  label: 利便性
+  aliases:
+  - 使い勝手
+  - ユーザビリティ
+  - ユーザ体験
+  - ユーザー体験
+  - 満足度
+  parents:
+  - GP_user
+- id: GP_personal
+  label: 個別化
+  aliases:
+  - パーソナライズ
+  - 個別
+  - 個々の
+  - 一人ひとり
+  - 一人一人
+  - 個人に合わせ
+  - 個人差
+  - きめ細か
+  - 細やか
+  parents:
+  - GP_user
+- id: GP_engagement
+  label: 愛着・楽しさ
+  aliases:
+  - 愛着
+  - 楽しさ
+  - 楽しむ
+  - 楽しい
+  - モチベーション
+  - 動機づけ
+  - 飽き
+  - エンゲージメント
+  parents:
+  - GP_user
+- id: GP_understanding
+  label: 相互理解
+  aliases:
+  - 意思疎通
+  - コミュニケーション
+  - 理解を支援
+  - 理解を深め
+  - 理解しやすく
+  - 分かりやすく
+  - わかりやすく
+  parents:
+  - GP_user
+- id: GP_wellbeing
+  label: 心理的負担
+  aliases:
+  - 不安
+  - ストレス
+  - 安心
+  - 孤独
+  - 寂し
+  - 悩み
+  parents:
+  - GP_user
+- id: GP_access
+  label: 情報へのアクセス
+  aliases:
+  - 言語の壁
+  - 情報格差
+  - アクセシビリティ
+  - 障がい
+  - 障害者
+  - 活躍の場
+  parents:
+  - GP_user
+- id: GP_safety
+  label: 安全・権利の課題
+  aliases: []
+  parents:
+  - P
+- id: GP_privacy
+  label: 情報漏洩
+  aliases:
+  - 個人情報
+  - プライバシー
+  - 機密
+  - 秘匿
+  - 漏洩
+  - 漏えい
+  - 情報混入
+  parents:
+  - GP_safety
+- id: GP_security
+  label: セキュリティ
+  aliases:
+  - 脆弱性
+  - 不正アクセス
+  - 不正利用
+  - サイバー攻撃
+  - 攻撃
+  - なりすまし
+  - 改ざん
+  - 詐欺
+  parents:
+  - GP_safety
+- id: GP_harm
+  label: 不適切な出力
+  aliases:
+  - 有害
+  - 不適切
+  - 差別
+  - バイアス
+  - 偏り
+  - 失礼
+  - ハラスメント
+  - 誹謗中傷
+  - 炎上
+  parents:
+  - GP_safety
+- id: GP_rights
+  label: 権利・規制
+  aliases:
+  - 著作権
+  - ライセンス
+  - 法令
+  - コンプライアンス
+  - ガバナンス
+  - 規制
+  - 責任
+  parents:
+  - GP_safety
+- id: GP_risk
+  label: 事故・故障
+  aliases:
+  - リスク
+  - 危険
+  - 事故
+  - 安全性
+  - 安全に
+  - 故障
+  - 障害
+  - 異常
+  parents:
+  - GP_safety
+- id: GP_value
+  label: 新しい価値の課題
+  aliases: []
+  parents:
+  - P
+- id: GP_creativity
+  label: 創造性
+  aliases:
+  - 新たな価値
+  - 新しい価値
+  - 創造
+  - アイデア
+  - 発想
+  - 斬新
+  - 新規事業
+  parents:
+  - GP_value
+- id: GP_knowledge
+  label: 知識の継承
+  aliases:
+  - 属人化
+  - 熟練者
+  - 専門知識
+  - 専門的知識
+  - ノウハウ
+  - 新人
+  - 経験の浅い
+  parents:
+  - GP_value
+- id: GP_revenue
+  label: 収益
+  aliases:
+  - 収益化
+  - 売上
+  - 収益性
+  - 集客
+  - 販売促進
+  parents:
+  - GP_value
+- id: GP_general
+  label: 一般的な課題
+  aliases: []
+  parents:
+  - P
+- id: GP_difficulty
+  label: 技術的な困難
+  aliases:
+  - 困難
+  - 難しい
+  - 難易度
+  - 不十分
+  - 不足
+  parents:
+  - GP_general
+- id: GM_model
+  label: 生成モデル
+  aliases:
+  - 基盤モデル
+  - ファウンデーションモデル
+  parents:
+  - M
+- id: GM_llm
+  label: 大規模言語モデル
+  aliases:
+  - LLM
+  - 言語モデル
+  - ChatGPT
+  - GPT
+  - チャットGPT
+  - 文章生成モデル
+  - 文章生成AI
+  - テキスト生成AI
+  - 対話型AI
+  parents:
+  - GM_model
+- id: GM_genai
+  label: 生成AI
+  aliases:
+  - 生成AIモデル
+  - 生成系AI
+  - 生成型AI
+  - 生成人工知能
+  - 生成的AI
+  - 自動生成AI
+  - ジェネレーティブAI
+  - GenAI
+  - GEN-AI
+  - GEN−AI
+  - GEN‐AI
+  parents:
+  - GM_model
+- id: GM_image_gen
+  label: 画像・動画生成
+  aliases:
+  - 画像生成AI
+  - 画像生成モデル
+  - 画像生成
+  - 拡散モデル
+  - 動画生成AI
+  - 動画生成
+  - 動画AI
+  - 画像を生成
+  - 動画を生成
+  parents:
+  - GM_model
+- id: GM_audio_gen
+  label: 音声合成
+  aliases:
+  - 音声生成AI
+  - 音声生成
+  - 音声AI
+  - 合成音声
+  - 読み上げ
+  - 音声を生成
+  parents:
+  - GM_model
+- id: GM_multimodal
+  label: マルチモーダルモデル
+  aliases:
+  - マルチモーダル
+  - 視覚言語モデル
+  - VLM
+  parents:
+  - GM_model
+- id: GM_classic_gen
+  label: 敵対的生成ネットワーク
+  aliases:
+  - GAN
+  - 変分オートエンコーダ
+  - VAE
+  - オートエンコーダ
+  parents:
+  - GM_model
+- id: GM_prompt
+  label: プロンプトの設計
+  aliases: []
+  parents:
+  - M
+- id: GM_prompt_gen
+  label: プロンプト
+  aliases:
+  - プロンプト文
+  - 指示文
+  - プロンプトテンプレート
+  - プロンプトエンジニアリング
+  - システムプロンプト
+  - 指示情報
+  parents:
+  - GM_prompt
+- id: GM_fewshot
+  label: 例示
+  aliases:
+  - Few-shot
+  - Few−shot
+  - Few‐shot
+  - Fewshot
+  - 少数ショット
+  - 例示データ
+  - 参考例
+  - 入出力例
+  parents:
+  - GM_prompt
+- id: GM_cot
+  label: 段階的な推論
+  aliases:
+  - 思考の連鎖
+  - Chain-of-Thought
+  - Chain−of−Thought
+  - Chain‐of‐Thought
+  - ChainofThought
+  - CoT
+  - 推論ステップ
+  - ステップバイステップ
+  - 推論過程
+  parents:
+  - GM_prompt
+- id: GM_role
+  label: 役割・キャラクター設定
+  aliases:
+  - キャラクター設定
+  - ペルソナ
+  - 役割を設定
+  - ロールプレイ
+  parents:
+  - GM_prompt
+- id: GM_knowledge
+  label: 外部知識の活用
+  aliases: []
+  parents:
+  - M
+- id: GM_rag
+  label: 検索拡張生成
+  aliases:
+  - RAG
+  - 検索拡張
+  parents:
+  - GM_knowledge
+- id: GM_search
+  label: 情報検索
+  aliases:
+  - 検索
+  - 検索クエリ
+  - ウェブ検索
+  - インターネット検索
+  - 類似検索
+  parents:
+  - GM_knowledge
+- id: GM_kg
+  label: 知識グラフ
+  aliases:
+  - ナレッジグラフ
+  - グラフデータベース
+  - オントロジー
+  - 知識ベース
+  - ナレッジベース
+  parents:
+  - GM_knowledge
+- id: GM_vector
+  label: ベクトル表現
+  aliases:
+  - 埋め込み
+  - エンベディング
+  - 特徴ベクトル
+  - ベクトルデータベース
+  - ベクトル化
+  parents:
+  - GM_knowledge
+- id: GM_db
+  label: データベース
+  aliases:
+  - 記憶部
+  - 蓄積
+  parents:
+  - GM_knowledge
+- id: GM_history
+  label: 履歴データ
+  aliases:
+  - 行動履歴
+  - 対話履歴
+  - 会話履歴
+  - 購買履歴
+  - 履歴情報
+  - 履歴
+  - ログデータ
+  - 操作ログ
+  - アクセスログ
+  parents:
+  - GM_knowledge
+- id: GM_profile
+  label: ユーザ属性
+  aliases:
+  - 属性情報
+  - 好み
+  - 嗜好
+  - 興味
+  - 趣味
+  - プロフィール
+  - ユーザ情報
+  - 利用者情報
+  parents:
+  - GM_knowledge
+- id: GM_training
+  label: モデルの学習
+  aliases: []
+  parents:
+  - M
+- id: GM_finetune
+  label: ファインチューニング
+  aliases:
+  - 追加学習
+  - 微調整
+  - 転移学習
+  - 再学習
+  - 指示チューニング
+  parents:
+  - GM_training
+- id: GM_rl
+  label: 強化学習
+  aliases:
+  - 人間のフィードバック
+  - RLHF
+  - 報酬モデル
+  - 報酬
+  - 嗜好サンプル
+  - 選好
+  parents:
+  - GM_training
+- id: GM_train_data
+  label: 学習データ
+  aliases:
+  - 訓練データ
+  - トレーニングデータ
+  - 教師データ
+  - 合成データ
+  - データ拡張
+  - データセット
+  parents:
+  - GM_training
+- id: GM_ml
+  label: 機械学習
+  aliases:
+  - 学習済みモデル
+  - 機械学習モデル
+  - ニューラルネットワーク
+  - 深層学習
+  - ディープラーニング
+  - 学習モデル
+  - AIモデル
+  - 人工知能
+  - 推論モデル
+  - トランスフォーマ
+  - Transformer
+  parents:
+  - GM_training
+- id: GM_orchestration
+  label: エージェントと連携
+  aliases: []
+  parents:
+  - M
+- id: GM_agent
+  label: AIエージェント
+  aliases:
+  - エージェント
+  - マルチエージェント
+  parents:
+  - GM_orchestration
+- id: GM_multi_model
+  label: 複数モデルの組み合わせ
+  aliases:
+  - 複数の生成AI
+  - 複数の大規模言語モデル
+  - 複数のモデル
+  - 第1の大規模言語モデル
+  - 第2の大規模言語モデル
+  - 第1の言語モデル
+  - 第2の言語モデル
+  - アンサンブル
+  parents:
+  - GM_orchestration
+- id: GM_tool
+  label: 外部ツール連携
+  aliases:
+  - 外部ツール
+  - API
+  - 外部サービス
+  - プラグイン
+  - 関数呼び出し
+  parents:
+  - GM_orchestration
+- id: GM_planning
+  label: タスク分解
+  aliases:
+  - タスク計画
+  - サブタスク
+  - タスクを分解
+  - プランニング
+  - ワークフロー
+  parents:
+  - GM_orchestration
+- id: GM_io
+  label: 入出力の処理
+  aliases: []
+  parents:
+  - M
+- id: GM_speech
+  label: 音声認識
+  aliases:
+  - 音声入力
+  - 音声データ
+  - 会話音声
+  - 発話
+  - 文字起こし
+  - 音声をテキスト
+  parents:
+  - GM_io
+- id: GM_vision
+  label: 画像認識
+  aliases:
+  - 画像解析
+  - 撮像
+  - カメラ
+  - 撮影
+  - 画像データ
+  - 映像データ
+  - 動画データ
+  - 物体認識
+  - 写真
+  - 撮像画像
+  parents:
+  - GM_io
+- id: GM_nlp
+  label: 自然言語処理
+  aliases:
+  - 自然言語処理技術
+  - テキスト解析
+  - 形態素解析
+  - 構文解析
+  - テキストデータ
+  - 文章解析
+  - 自然言語
+  parents:
+  - GM_io
+- id: GM_summarize
+  label: 要約
+  aliases:
+  - 要約文
+  - 要約生成
+  - 要点
+  parents:
+  - GM_io
+- id: GM_translate
+  label: 翻訳
+  aliases:
+  - 機械翻訳
+  - 多言語
+  - 翻訳結果
+  parents:
+  - GM_io
+- id: GM_structure
+  label: 構造化
+  aliases:
+  - 構造化データ
+  - フォーマット
+  - テンプレート
+  - JSON
+  - 表形式
+  - 定型
+  parents:
+  - GM_io
+- id: GM_preprocess
+  label: 前処理
+  aliases:
+  - 正規化
+  - クレンジング
+  - チャンク
+  - トークン化
+  - フィルタリング
+  parents:
+  - GM_io
+- id: GM_sensor
+  label: センサ情報
+  aliases:
+  - センサ
+  - 生体情報
+  - 生体信号
+  - 位置情報
+  - GPS
+  - ウェアラブル
+  - 心拍
+  - 脳波
+  parents:
+  - GM_io
+- id: GM_emotion
+  label: 感情推定
+  aliases:
+  - 感情決定部
+  - 感情認識
+  - 感情を推定
+  - 感情分析
+  - 感情
+  - 感情値
+  - 感情状態
+  parents:
+  - GM_io
+- id: GM_dialogue
+  label: 対話インターフェース
+  aliases:
+  - 対話
+  - 会話
+  - チャット
+  - チャットボット
+  - 質問応答
+  - アバター
+  - ユーザインターフェース
+  - ユーザインタフェース
+  - ユーザ入力
+  - ユーザー入力
+  - アシスタント
+  parents:
+  - GM_io
+- id: GM_analysis
+  label: 分析と判断
+  aliases: []
+  parents:
+  - M
+- id: GM_evaluate
+  label: 出力の評価
+  aliases:
+  - 評価
+  - スコア
+  - スコアリング
+  - 採点
+  - 検証
+  - 照合
+  - ファクトチェック
+  parents:
+  - GM_analysis
+- id: GM_feedback
+  label: フィードバック
+  aliases:
+  - 修正指示
+  - 再生成
+  - 改善提案
+  parents:
+  - GM_analysis
+- id: GM_guard
+  label: 出力の制御
+  aliases:
+  - ガードレール
+  - 出力制御
+  - 禁止語
+  - マスキング
+  - 匿名化
+  parents:
+  - GM_analysis
+- id: GM_recommend
+  label: 提案・推薦
+  aliases:
+  - 提案
+  - 推薦
+  - レコメンド
+  - 推奨
+  - マッチング
+  parents:
+  - GM_analysis
+- id: GM_predict
+  label: 予測・推定
+  aliases:
+  - 予測
+  - 推定
+  - 需要予測
+  parents:
+  - GM_analysis
+- id: GM_classify
+  label: 分類
+  aliases:
+  - 分類モデル
+  - カテゴリ分類
+  - ラベル付け
+  - タグ付け
+  parents:
+  - GM_analysis
+- id: GM_extract
+  label: 情報抽出
+  aliases:
+  - 抽出
+  - キーワード抽出
+  - 特徴抽出
+  parents:
+  - GM_analysis
+- id: GM_detect
+  label: 検知
+  aliases:
+  - 検出
+  - 異常検知
+  - 監視
+  - モニタリング
+  parents:
+  - GM_analysis
+- id: GM_optimize
+  label: 最適化
+  aliases:
+  - 最適化処理
+  - チューニング
+  - パラメータ調整
+  parents:
+  - GM_analysis
+- id: GM_simulation
+  label: シミュレーション
+  aliases:
+  - 模擬
+  - シミュレート
+  parents:
+  - GM_analysis
+- id: GM_visualize
+  label: 可視化
+  aliases:
+  - 図解
+  - グラフ化
+  - 視覚化
+  - ダッシュボード
+  parents:
+  - GM_analysis
+- id: GU_business
+  label: 業務・ビジネス
+  aliases: []
+  parents:
+  - U
+- id: GU_office
+  label: 文書作成・会議
+  aliases:
+  - 文書作成
+  - 書類
+  - 報告書
+  - レポート
+  - 議事録
+  - 申請書
+  - 資料作成
+  - 提案資料
+  - 電子メール
+  - メール
+  - 会議
+  - スケジュール
+  - TODO
+  - タスク管理
+  - 業務マニュアル
+  - マニュアル
+  parents:
+  - GU_business
+- id: GU_customer
+  label: 顧客対応
+  aliases:
+  - 接客
+  - 問い合わせ
+  - コールセンター
+  - カスタマーサポート
+  - 顧客
+  - 窓口
+  - FAQ
+  parents:
+  - GU_business
+- id: GU_marketing
+  label: 販売・マーケティング
+  aliases:
+  - 広告
+  - 商品
+  - 販売
+  - 電子商取引
+  - 購買
+  - 店舗
+  - マーケティング
+  - 販促
+  - 小売
+  parents:
+  - GU_business
+- id: GU_hr
+  label: 人事・人材
+  aliases:
+  - 人材
+  - 求人
+  - 求職者
+  - 新入社員
+  - 従業員
+  - 社員
+  - 研修
+  - 面接
+  - 人事
+  - キャリア
+  - 転職
+  - 適職
+  - 管理職
+  parents:
+  - GU_business
+- id: GU_management
+  label: 経営・組織
+  aliases:
+  - 企業
+  - 経営
+  - 組織運営
+  - 組織
+  - 事業
+  - ビジネス
+  - 起業
+  parents:
+  - GU_business
+- id: GU_research
+  label: 調査・分析
+  aliases:
+  - 市場調査
+  - 調査
+  - 分析サービス
+  - アンケート
+  - 競合
+  - 知名度
+  - 認知度
+  parents:
+  - GU_business
+- id: GU_finance
+  label: 金融・保険
+  aliases:
+  - 金融
+  - 保険
+  - 投資
+  - 融資
+  - 決済
+  - 口座
+  - 暗号通貨
+  - 会計
+  - 経理
+  parents:
+  - GU_business
+- id: GU_legal
+  label: 法務・知財
+  aliases:
+  - 法律
+  - 法的
+  - 契約書
+  - 契約
+  - 特許
+  - 知的財産
+  - 弁護士
+  - 訴訟
+  parents:
+  - GU_business
+- id: GU_manufacturing
+  label: 製造・設計
+  aliases:
+  - 製造
+  - 製品設計
+  - 設計図
+  - 回路設計
+  - 工場
+  - 品質管理
+  - 保守
+  - 点検
+  - 設備
+  - サプライチェーン
+  - 物流
+  - 在庫
+  parents:
+  - GU_business
+- id: GU_software
+  label: ソフトウェア開発
+  aliases:
+  - プログラムコード
+  - ソースコード
+  - コード生成
+  - テストコード
+  - プログラミング
+  - システム開発
+  parents:
+  - GU_business
+- id: GU_it_ops
+  label: IT運用・通信
+  aliases:
+  - システム障害
+  - 障害原因
+  - ネットワーク
+  - 基地局
+  - 無線通信
+  - セキュリティ診断
+  - IT運用
+  - ウェブサービス
+  - ウェブサイト
+  - Webサイト
+  - 検索エンジン
+  parents:
+  - GU_business
+- id: GU_life
+  label: 生活・個人
+  aliases: []
+  parents:
+  - U
+- id: GU_medical
+  label: 医療・ヘルスケア
+  aliases:
+  - 医療
+  - 患者
+  - 医師
+  - 診断
+  - 診療
+  - 看護
+  - 問診
+  - 症状
+  - 健康
+  - 電子カルテ
+  - 介護
+  - 獣医
+  - 服薬
+  - 疾患
+  - 病院
+  - 臨床試験
+  - 製薬
+  - 新薬
+  - 創薬
+  - 認知症
+  parents:
+  - GU_life
+- id: GU_education
+  label: 教育・学習
+  aliases:
+  - 教育
+  - 学習者
+  - 学生
+  - 生徒
+  - 授業
+  - 教材
+  - 学力
+  - 学校
+  - 語学
+  - PTA
+  parents:
+  - GU_life
+- id: GU_travel
+  label: 旅行・観光
+  aliases:
+  - 旅行
+  - 観光
+  - 目的地
+  - 宿泊
+  - ホテル
+  parents:
+  - GU_life
+- id: GU_food
+  label: 飲食・料理
+  aliases:
+  - 料理
+  - レシピ
+  - 飲食
+  - 食事
+  - 献立
+  - 栄養
+  - 調理
+  - 食品
+  parents:
+  - GU_life
+- id: GU_entertain
+  label: 娯楽・コンテンツ
+  aliases:
+  - ゲーム
+  - 動画
+  - 音楽
+  - 映像
+  - 動画配信
+  - ライブ配信
+  - ストリーミング
+  - 漫画
+  - 小説
+  - 物語
+  - ストーリー
+  - キャラクター
+  - アニメ
+  - VTuber
+  - バーチャル
+  - 仮想空間
+  - メタバース
+  - 作品
+  - 作家
+  - スポーツ
+  - 選手
+  - 対戦
+  parents:
+  - GU_life
+- id: GU_beauty
+  label: 美容・ファッション
+  aliases:
+  - ファッション
+  - 衣服
+  - ヘアスタイル
+  - 美容
+  - 化粧
+  - コーディネート
+  parents:
+  - GU_life
+- id: GU_daily
+  label: 生活支援
+  aliases:
+  - 日記
+  - 睡眠
+  - 家事
+  - 育児
+  - 子供
+  - 子ども
+  - 高齢者
+  - 見守り
+  - 家族
+  - ペット
+  - 飼主
+  - 故人
+  - 点字
+  - 手話
+  - 移住
+  parents:
+  - GU_life
+- id: GU_social
+  label: 対人コミュニケーション
+  aliases:
+  - SNS
+  - ソーシャルメディア
+  - 合意形成
+  - 相談
+  - 人間関係
+  parents:
+  - GU_life
+- id: GU_mobility
+  label: 移動・機器
+  aliases: []
+  parents:
+  - U
+- id: GU_vehicle
+  label: 車両・運転
+  aliases:
+  - 車両
+  - 自動車
+  - 運転
+  - 自動運転
+  - 運転者
+  - ドライバ
+  - 乗員
+  - ナビゲーション
+  parents:
+  - GU_mobility
+- id: GU_robot
+  label: ロボット・電子機器
+  aliases:
+  - ロボット
+  - 電子機器
+  - ぬいぐるみ
+  - ペットロボット
+  - スマートフォン
+  - 携帯電話
+  parents:
+  - GU_mobility
+- id: GU_aerial
+  label: 飛行体
+  aliases:
+  - ドローン
+  - HAPS
+  parents:
+  - GU_mobility
+- id: GU_public
+  label: 公共・社会基盤
+  aliases: []
+  parents:
+  - U
+- id: GU_civic
+  label: 防災・行政
+  aliases:
+  - 災害
+  - 防災
+  - 自治体
+  - 行政
+  - 公共
+  - 地震
+  - 犯罪
+  - 警察
+  - 防犯
+  parents:
+  - GU_public
+- id: GU_energy
+  label: 農業・エネルギー
+  aliases:
+  - 農業
+  - 農作物
+  - エネルギー
+  - 電力
+  - 気象
+  parents:
+  - GU_public
+- id: GU_building
+  label: 建築・不動産
+  aliases:
+  - 建築
+  - 建物
+  - 不動産
+  - 住宅
+  - 間取り
+  - 建築物
+  parents:
+  - GU_public

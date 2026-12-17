@@ -1,11 +1,12 @@
-// KareSanScape の Mac アプリ（旧名 OntoMap）。
+// KareSanScape Studio の Mac アプリ（KareSanScape ベータ版に、クラスタ地図・統計ダッシュボード・言語処理を足した版）。
 // .venv の ontomap-app を起こし、その画面を WKWebView で出すだけの殻。
-// マップと計算結果はすべて ontomap-app 側 (~/OntoMap) にある。この殻は状態を持たない。
+// マップと計算結果はすべて ontomap-app 側 (~/KareSanScapeStudio) にある。この殻は状態を持たない。
+// ベータ版（~/OntoMap）とは保存先・bundle ID を分け、同じ Mac に並べて置けるようにしている。
 import Cocoa
 import WebKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
-    let appName = "KareSanScape"
+    let appName = "KareSanScape Studio"
     var window: NSWindow!
     var webView: WKWebView!
     var engine: Process?
@@ -23,12 +24,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         return URL(fileURLWithPath: path)
     }
 
-    /// 保存先 (ontomap-app と同じ規則: ONTOMAP_HOME、無ければ ~/OntoMap)
+    /// 保存先 (ontomap-app と同じ規則: KSS_STUDIO_HOME、無ければ ~/KareSanScapeStudio)
     var dataDirectory: URL {
-        if let raw = ProcessInfo.processInfo.environment["ONTOMAP_HOME"], !raw.isEmpty {
+        if let raw = ProcessInfo.processInfo.environment["KSS_STUDIO_HOME"], !raw.isEmpty {
             return URL(fileURLWithPath: (raw as NSString).expandingTildeInPath, isDirectory: true)
         }
-        return fm.homeDirectoryForCurrentUser.appendingPathComponent("OntoMap", isDirectory: true)
+        return fm.homeDirectoryForCurrentUser.appendingPathComponent("KareSanScapeStudio", isDirectory: true)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -136,7 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 DispatchQueue.main.async {
                     guard let self = self, !self.quitting, self.engine === task else { return }
                     self.poll?.invalidate(); self.poll = nil
-                    self.showError("KareSanScape の処理が止まりました。メニューの「ログを開く」で app.log を確かめてください。")
+                    self.showError("KareSanScape Studio の処理が止まりました。メニューの「ログを開く」で app.log を確かめてください。")
                 }
             }
             engine = child
@@ -194,11 +195,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         let url = navigationAction.request.url
-        if navigationAction.shouldPerformDownload && isLocal(url) {
+        // 分析のページ（クラスタ地図・ダッシュボード・言語処理）の CSV・画像の保存は blob: / data: で来る
+        if navigationAction.shouldPerformDownload && (isLocal(url) || url?.scheme == "blob" || url?.scheme == "data") {
             decisionHandler(.download)
             return
         }
-        if url == nil || isLocal(url) || url?.scheme == "about" {
+        if url == nil || isLocal(url) || url?.scheme == "about" || url?.scheme == "blob" || url?.scheme == "data" {
             decisionHandler(.allow)
             return
         }
@@ -221,9 +223,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        // target=_blank (エクスポートなど) は同じ画面で開き、外部 URL はブラウザへ
+        // target=_blank (エクスポートなど) は同じ画面で開き、外部 URL と分析のページ（/studio/…、「別の窓で開く」）はブラウザへ
         if let url = navigationAction.request.url {
-            if isLocal(url) { webView.load(URLRequest(url: url)) } else { NSWorkspace.shared.open(url) }
+            if isLocal(url) && !url.path.hasPrefix("/studio/") { webView.load(URLRequest(url: url)) } else { NSWorkspace.shared.open(url) }
         }
         return nil
     }
@@ -292,7 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let alert = NSAlert()
         alert.messageText = "\(appName) \(version)（ベータ版）"
         alert.informativeText = """
-        特許分析者向けの分類辞書構築アプリ。資料を登録し、MCP 接続した LLM の辞書案をレビューして、確定版の辞書とチャット用プロンプトを作ります。
+        特許の俯瞰マップ（意味・技術関係の類似性）に、クラスタ地図・統計ダッシュボード（IPC の説明付き）・言語処理（ワードクラウド・共起ネットワーク・オントロジー）を加えた版です。
         保存先: \(dataDirectory.path)
         画面との通信はこの Mac の中 (127.0.0.1) だけです。
         """
@@ -312,7 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func fail(_ message: String) -> NSError {
-        NSError(domain: "KareSanScape", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+        NSError(domain: "KareSanScapeStudio", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
     }
 
     func showError(_ message: String) {

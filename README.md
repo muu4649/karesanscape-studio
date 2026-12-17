@@ -1,4 +1,42 @@
-# KareSanScape（ベータ版）
+# KareSanScape Studio（ベータ版）
+
+KareSanScape（公開中のベータ版、[muu4649/karesanscape](https://github.com/muu4649/karesanscape)）に、patentmap の機能を統合した非公開の版です。v0.5.0 から、取り込んだ特許の集まりを「**プロジェクト**」と呼び、何を調べたいかで画面を分けています（GPT の UI レビューの案 A「ワークスペース型」）。
+
+| 目的（上のナビ） | 見方（右の切り替え） | 中身 |
+|---|---|---|
+| 技術マップ | 技術関係マップ | 文章の意味、または課題・解決手段・用途の関係が似ている特許を近くに置いた地図（近さの基準: 意味｜技術関係｜併用）。類似の根拠をたどれる |
+| | 技術クラスタマップ | 語の出方（TF-IDF）→ UMAP → HDBSCAN で技術群にまとめ、密度を等高線の地形で示す。技術関係マップとは近さの測り方が違い、番号も対応しない |
+| 統計・動向 | 出願動向 | 出願推移・出願人ランキング・IPC ランキング（説明付き。例「H04M：電話通信」）・IPC × 年・出願人 × IPC・共同出願・法的状態。絞り込むと全欄を数え直す |
+| | 技術要素の集計／出願人比較 | 辞書で拾った課題・解決手段・用途の概念の集計と、2〜3 者の比較 |
+| 技術探索 | 異分野・異用途の類似技術 | 技術関係は近いのに IPC から見た用途が重ならない特許の組。左に一覧、右に 2 件の比較（共通する概念・一致した技術関係と根拠の原文・相違点） |
+| | 空白探索／外れ値 | 出願が無い・薄い概念の組み合わせと、珍しい組み合わせの特許 |
+| 技術用語分析 | — | 頻出語・注目語（ワードクラウド）、一緒に出る語（共起ネットワーク）、技術概念の関係図（規則で作る語の上下関係と、IPC・出願人・共起語との関係） |
+| 辞書 | — | 共通辞書とプロジェクト辞書（このプロジェクトだけの追加語） |
+| データ・設定 | — | 元のファイル・列の対応・計算し直し・削除 |
+
+- 技術クラスタマップ・出願動向・技術用語分析は、初めて開いたときに作り始めます（600 件で約 10 秒）。結果はプロジェクトのフォルダの `studio/` に保存し、集計表（CSV）も同じ場所に置きます。
+- 地図の画面は、地図を主役にしています。左の欄は「絞り込み」と「文献一覧」、色分けと表示は地図の上の小窓、右の欄は特許を選んだときだけ開きます。地図の幅が 600px を切るときは片方の欄を畳みます（1,000px の窓では片方だけ）。「⤢」で左右の欄を畳んで地図を広げます。
+- 出願年・出願人・IPC・キーワードの絞り込みは、画面を移っても引き継ぎます（v0.6.0）。上の帯に今の条件と、その画面で効かない条件を出します。定義（たとえばキーワードは名称と要約から探す）は [設計書 6.9 節](docs/patentmap/DESIGN.md) にあります。
+- 文献一覧・技術探索・出願動向・技術クラスタマップの CSV には、頭に分析条件の行（`#` で始まる）を付けます。
+- URL は v0.4 と同じです（`#/map/<id>`・`#/stats/<id>`・`#/studio/<id>` など）。新しく `#/explore/<id>`（技術探索）と `#/settings/<id>`（データ・設定）を足しました。旧い `?panel=bridges` は技術探索へ送ります。
+- IPC の説明は、特許庁「IPC 分類表（日本語版）」2026.01 から作った辞書（`patentmap/data/ipc_ja.csv.gz`、80,146 項目）を使います。出典: https://www.jpo.go.jp/system/patent/gaiyo/bunrui/ipc/ipc8wk.html （2026-12-15 取得）
+- ベータ版と同じ Mac に並べて置けるよう、アプリ名・bundle ID・保存先を分けています。
+
+| | KareSanScape（ベータ版） | KareSanScape Studio |
+|---|---|---|
+| アプリ | `KareSanScape.app` | `KareSanScape Studio.app` |
+| bundle ID | `com.lexivent.ontomap` など | `io.github.muu4649.karesanscape-studio` |
+| 保存先 | `~/OntoMap`（`ONTOMAP_HOME`） | `~/KareSanScapeStudio`（`KSS_STUDIO_HOME`） |
+
+コマンドだけで 3 つのページを作ることもできます（使い方は [docs/patentmap/README.md](docs/patentmap/README.md)、設計は [docs/patentmap/DESIGN.md](docs/patentmap/DESIGN.md)）。
+
+```bash
+.venv/bin/python -m patentmap 特許データ.csv -o out --title "マップの名前"
+```
+
+以下は、土台にした KareSanScape の説明です。
+
+---
 
 **Ontology-driven Technology Landscape** — 特許の一覧から、技術のまとまりと「似ている理由」を地図にするデスクトップアプリです（旧名 OntoMap）。
 
@@ -32,7 +70,7 @@
 
 画面は、検証に使った国内特許のマップです（特許の名称・出願人・本文の一部が写っています。特許公報の公開情報です）。
 
-### マップ一覧
+### プロジェクト一覧（v0.4 以前の画面）
 取り込んだ特許一覧ごとにマップを作り、使っている共通辞書と状態を表示します。
 
 ![マップ一覧](docs/screenshots/01_map_list.png)
@@ -97,20 +135,22 @@ uv sync --all-extras --group dev
 .venv/bin/ontomap-app serve
 ```
 
-ブラウザで画面が開きます。保存先は `~/OntoMap`（環境変数 `ONTOMAP_HOME` で変更）。初回は文埋め込みモデル（約 120MB）を取得します。
+ブラウザで画面が開きます。保存先は `~/KareSanScapeStudio`（環境変数 `KSS_STUDIO_HOME` で変更）。初回は文埋め込みモデル（約 120MB）を取得します。
 
-Mac アプリ（`KareSanScape.app`）を手元で作る場合（Xcode の Command Line Tools が要ります）:
+Mac アプリ（`KareSanScape Studio.app`）を手元で作る場合（Xcode の Command Line Tools が要ります）:
 
 ```bash
-bash packaging/macos/build_app.sh "$PWD/.venv/bin/ontomap-app" "$HOME/Applications/KareSanScape.app"
+bash packaging/macos/build_app.sh "$PWD/.venv/bin/ontomap-app" "$HOME/Applications/KareSanScape Studio.app"
 ```
+
+アプリはこのフォルダの `.venv` を直接起動します。フォルダを動かしたら作り直してください。
 
 ## このリポジトリに含まないもの
 
 - 特許データ（明細書・要約・抽出した段落）。検証には、特許検索サービス（Summaria-MCP）で集めた国内特許（無機材料 1,200 件、MOF 614 件、電池 600 件、半導体 600 件）を使いました。再配布の条件を確かめていないため、データは含めていません。集め方と抽出の決まりは `datasets/*/collection_report.md` にあります。
 - 実験の出力（`runs/`）。
 
-辞書は `config/` にあります（`ontology_inorganic_v1.yaml` = 無機材料、`config/modules/` = 全分野共通＋無機材料・電池・半導体の分野別辞書）。画面の設計は `docs/UI設計_現状_20261021.md` を参照してください。
+辞書は `config/` にあります（`ontology_inorganic_v1.yaml` = 無機材料、`ontology_genai_v0_1.yaml` = 生成AI（作り方は `docs/ontology/genai-0.1.md`）、`config/modules/` = 全分野共通＋無機材料・電池・半導体の分野別辞書）。画面の設計は `docs/UI設計_現状_20261021.md` を参照してください。
 
 ## 研究用のコマンド（比較実験）
 

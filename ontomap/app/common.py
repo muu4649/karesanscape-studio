@@ -1,13 +1,13 @@
 """使用者が育てる共通層（辞書）。
 
-保存先: ONTOMAP_HOME/common/<cid>/
+保存先: KSS_STUDIO_HOME/common/<cid>/
 - meta.json      名前・元にした共通層・作成日・発行した版の一覧
 - draft/         下書き（upper.yaml、部品の <名前>.yaml、routes.yaml、alias_scopes.yaml）
 - v<n>/          発行した版の控え（変えない）。マップは版に固定する（ontology ID = "common:<cid>@v<n>"）
 - changelog.jsonl  変更の記録
 
 形式は config/modules/ と同じ（ontomap/modular.py の load_dir で読める）。部品の無い共通層は upper.yaml だけを持つ。
-同梱の共通層（inorganic-1.0・mof-0.1・tech-0.1）は読み取り専用で、複製してから直す。
+同梱の共通層（inorganic-1.0・mof-0.1・genai-0.1・tech-0.1）は読み取り専用で、複製してから直す。
 
 育て方:
 1. 格上げ: この共通層を使うマップの拡張層で採用された語を集め、共通層（上層か部品）へ入れる。

@@ -1,6 +1,7 @@
 """特許俯瞰マップ アプリの計算部分。
 
-1 つの「マップ」= 取り込んだ特許一覧 1 つ。保存先 ONTOMAP_HOME（既定 ~/OntoMap）の projects/<id>/ に置く。
+1 つの「マップ」= 取り込んだ特許一覧 1 つ。保存先 KSS_STUDIO_HOME（既定 ~/KareSanScapeStudio）の projects/<id>/ に置く。
+ベータ版（ONTOMAP_HOME、既定 ~/OntoMap）とは保存先を分けている。
 - source.csv   取り込んだ一覧を documents_sections の形にそろえたもの
 - meta.json    名前・列の対応・オントロジー・作成日
 - status.json  計算の進み具合（stage, progress, message, error）
@@ -32,6 +33,8 @@ REPO = Path(__file__).resolve().parents[2]
 BUNDLED_ONTOLOGIES = {
     "inorganic-1.0": {"label": "無機材料 課題・解決手段・用途（inorg-1.0）", "path": REPO / "config" / "ontology_inorganic_v1.yaml"},
     "mof-0.1": {"label": "MOF 課題・解決手段・用途（mof-0.1）", "path": REPO / "config" / "ontology_mof_v0_1.yaml"},
+    # 生成AI の特許（日本公開公報。2026-12-17、サマリアの 1,334 件から作成。scripts/build_ontology_genai.py）
+    "genai-0.1": {"label": "生成AI 課題・解決手段・用途（genai-0.1）", "path": REPO / "config" / "ontology_genai_v0_1.yaml"},
     # 分野ごとの部品を文書の分類（IPC・FI）で切り替える共通層（ontomap/modular.py、config/modules/）
     "tech-0.1": {"label": "技術（試作）: 全分野共通＋無機材料・電池・半導体の分野別辞書（分類で切り替え）", "path": REPO / "config" / "modules" / "upper.yaml", "modular": True},
 }
@@ -72,8 +75,8 @@ _CACHE: dict[str, dict] = {}
 
 # ---------- 保存先 ----------
 def home() -> Path:
-    raw = os.environ.get("ONTOMAP_HOME", "")
-    h = Path(raw).expanduser() if raw else Path.home() / "OntoMap"
+    raw = os.environ.get("KSS_STUDIO_HOME", "")
+    h = Path(raw).expanduser() if raw else Path.home() / "KareSanScapeStudio"
     (h / "projects").mkdir(parents=True, exist_ok=True)
     (h / "uploads").mkdir(parents=True, exist_ok=True)
     (h / "ontologies").mkdir(parents=True, exist_ok=True)
@@ -633,7 +636,7 @@ def _run(pid: str) -> None:
         "name": meta["name"],
         "ontology": meta["ontology"],
         "n_docs": n,
-        "usage_source": "IPC（特許分類）" if usage_key == "usage_ipc" else "オントロジーの用途語",
+        "usage_source": "IPC（特許分類）" if usage_key == "usage_ipc" else "辞書の用途語",
         "usage_key": usage_key,
         "docs": docs,
         "methods": methods,
@@ -1066,6 +1069,33 @@ def _compare_roles(ctx: dict, a: str, b: str, ra: dict, rb: dict, rows: list[dic
 
 
 _IPC_MAIN = re.compile(r"^([A-H]\d{2}[A-Z])\s*(\d+)")
+
+
+def filter_data(pid: str) -> dict:
+    """画面をまたいで共通に使う絞り込み（出願年・出願人・IPC・キーワード）のための、文書ごとの IPC とキーワードの対象の文。
+
+    定義はどの画面でも同じにする（技術関係マップ・統計・技術探索はこれを使い、出願動向・技術クラスタマップも同じ規則で照合する）。
+    - IPC: その文書のすべての IPC（NFKC・空白を除き・大文字）。IPC が空の文書は FI を使う（patentmap に渡す列と同じ規則）
+    - キーワードの対象: 名称＋要約（要約が空なら課題と解決手段）。要約は先頭 400 字（公報の要約の字数の上限）。NFKC・小文字
+    """
+    mp = read_json(pdir(pid) / "map.json")
+    if not mp:
+        raise ValueError("地図はまだできていません")
+    src = pd.read_csv(pdir(pid) / "source.csv", dtype=str, keep_default_na=False).drop_duplicates("doc_id").set_index("doc_id")
+
+    def cell(doc_id: str, col: str) -> str:
+        return str(src.at[doc_id, col]) if col in src.columns and doc_id in src.index else ""
+
+    def codes(text: str) -> list[str]:
+        return [re.sub(r"\s+", "", unicodedata.normalize("NFKC", c)).upper() for c in re.split(r"[;；,、|｜\n]", text) if c.strip()]
+
+    out = []
+    for d in mp["docs"]:
+        i = d["id"]
+        ab = cell(i, "abstract") or "。".join(x for x in (cell(i, "problem"), cell(i, "solution")) if x)
+        text = unicodedata.normalize("NFKC", f"{d.get('title', '')} {ab[:400]}").lower()
+        out.append({"id": i, "ipcs": codes(cell(i, "ipc")) or codes(cell(i, "fi")), "text": text})
+    return {"docs": out}
 
 
 def stats(pid: str) -> dict:

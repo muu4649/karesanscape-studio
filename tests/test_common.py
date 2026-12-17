@@ -11,7 +11,7 @@ from ontomap.app import common, engine, layers
 
 @pytest.fixture()
 def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("ONTOMAP_HOME", str(tmp_path))
+    monkeypatch.setenv("KSS_STUDIO_HOME", str(tmp_path))
     monkeypatch.setattr(engine, "run_project", lambda pid: None)
     return tmp_path
 

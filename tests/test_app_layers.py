@@ -17,7 +17,7 @@ PID = "abcdefabcdef"
 @pytest.fixture()
 def project(tmp_path, monkeypatch):
     """計算は走らせず、取り込み済みのマップを 1 つ置く。"""
-    monkeypatch.setenv("ONTOMAP_HOME", str(tmp_path))
+    monkeypatch.setenv("KSS_STUDIO_HOME", str(tmp_path))
     d = engine.pdir(PID)
     d.mkdir(parents=True)
     (d / "meta.json").write_text(json.dumps({"id": PID, "name": "試験", "ontology": "inorganic-1.0", "use_extension": True}), encoding="utf-8")
@@ -170,7 +170,7 @@ def test_shadowed_reports_extension_term_covering_base_term():
 
 def test_import_extracts_use_from_description(tmp_path, monkeypatch):
     """使い分け: 用途の段落（地図の計算）と用途の文（説明の確認）を両方作る。全文は保存しない。"""
-    monkeypatch.setenv("ONTOMAP_HOME", str(tmp_path))
+    monkeypatch.setenv("KSS_STUDIO_HOME", str(tmp_path))
     monkeypatch.setattr(engine, "run_project", lambda pid: None)
     desc = ("【発明を実施するための形態】\n【００１０】\n溶媒としてはエタノールを使用することができる。触媒の用途に応じて溶媒を選ぶ。\n"
             "【００１１】\n本発明の吸着材は、燃焼排ガスからの二酸化炭素の回収に好適に用いることができる。")
@@ -208,7 +208,7 @@ def test_use_status_accepts_same_or_hierarchical_concept():
 
 def test_modular_common_layer_with_extension(tmp_path, monkeypatch):
     """部品で切り替える共通層（tech-0.1）にも拡張層を重ねられ、足した概念はどの分野の文書でも使う。"""
-    monkeypatch.setenv("ONTOMAP_HOME", str(tmp_path))
+    monkeypatch.setenv("KSS_STUDIO_HOME", str(tmp_path))
     monkeypatch.setattr(engine, "run_project", lambda pid: None)
     d = engine.pdir(PID)
     d.mkdir(parents=True)

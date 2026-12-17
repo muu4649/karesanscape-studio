@@ -47,7 +47,8 @@ body.side-collapsed .side .tx,body.side-collapsed .side .side-head{display:none}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn.primary:hover{background:#0b2235}
 .btn.ghost{background:transparent}
-.btn.small{padding:3px 10px;font-size:12.5px}
+.btn.small{padding:0 10px;font-size:12.5px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+a.btn{color:var(--ink);text-decoration:none}
 .btn.danger{color:var(--danger)}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -63,7 +64,7 @@ h2{font-size:15px;margin:22px 0 8px;font-weight:700}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;gap:6px}
 .card h3{margin:0;font-size:15px}
 .card .meta{color:var(--muted);font-size:12.5px}
-.card .row{display:flex;gap:8px;margin-top:6px}
+.card .row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 .empty{color:var(--muted);padding:40px 0}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11.5px;color:var(--ink2);background:var(--bg)}
 .tag.warn{border-color:var(--accent);color:#9C3A20;background:var(--accent-soft)}
@@ -91,23 +92,31 @@ th{position:sticky;top:0;background:#F3F2EE;font-weight:600}
 .bar{height:8px;background:var(--line2);border-radius:999px;overflow:hidden;max-width:560px}
 .bar span{display:block;height:100%;width:0;background:var(--brand2);transition:width .4s}
 /* 地図 */
-.map-view{--lp:232px;--rp:376px;display:grid;grid-template-columns:var(--lp) minmax(0,1fr) var(--rp);overflow:hidden}
+.map-view{--lp:224px;--rp:336px;display:grid;grid-template-columns:var(--lp) minmax(0,1fr) var(--rp);overflow:hidden}
 .map-view.left-closed{--lp:0px}
 .map-view.right-closed{--rp:0px}
 .map-view.left-closed .panel.left,.map-view.right-closed .panel.right{display:none}
+/* 段の位置を固定する。左の欄を隠したとき、地図が幅 0 の 1 段目に入って消え、右の欄が広がる不具合を防ぐ */
+.map-view>.panel.left{grid-column:1;grid-row:1}
+.map-view>.stage{grid-column:2;grid-row:1}
+.map-view>.panel.right{grid-column:3;grid-row:1}
 .pgroup{border-bottom:1px solid var(--line2);padding:8px 0 10px}
 .pgroup>summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink2);padding:2px 0 6px;list-style:none}
 .pgroup>summary::before{content:"▸ ";color:var(--muted)}
 .pgroup[open]>summary::before{content:"▾ "}
 .pgroup input[type=search],.pgroup input[type=text],.pgroup input[type=number],.pgroup select{border:1px solid var(--line);border-radius:6px;padding:6px 9px;background:var(--surface);width:100%;min-width:0;margin:3px 0}
 .stage{display:flex;flex-direction:column}
-.maptool{height:48px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px;background:var(--surface);border-bottom:1px solid var(--line)}
-.maptool .seg{width:auto;grid-template-columns:repeat(3,auto)}
-.maptool .seg button{padding:6px 12px}
-.mt-name{display:flex;flex-direction:column;line-height:1.25;min-width:0;max-width:280px}
+.maptool{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--surface);border-bottom:1px solid var(--line);position:relative;z-index:5}
+.maptool .seg{width:auto;grid-template-columns:repeat(3,auto);flex:none;height:30px}
+.maptool .seg button{padding:0 12px;white-space:nowrap}
+/* 上部バーのボタンは 1 行・同じ高さにそろえる。幅が足りないときはボタンの並びごと次の行に折り返す（字は折り返さない） */
+.maptool{height:auto;min-height:48px;flex-wrap:wrap;row-gap:6px;padding:8px 10px}
+.maptool .btn.small{flex:none;height:30px;padding:0 12px;white-space:nowrap;display:inline-flex;align-items:center}
+.maptool .tbtn{flex:none}
+.mt-name{display:flex;flex-direction:column;line-height:1.25;min-width:60px;max-width:280px;flex:0 1 auto}
 .mt-name b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mt-name .hint{margin:0;font-size:11.5px}
-.mt-gap{flex:1}
+.mt-gap{flex:1 1 0;min-width:0}
 .tbtn{border:1px solid var(--line);background:var(--surface);border-radius:6px;width:32px;height:30px;cursor:pointer;color:var(--ink2);font-size:14px}
 .tbtn[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
 #tBridges[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
@@ -247,8 +256,8 @@ details.sec p{font-size:12.5px;margin:6px 0;white-space:pre-wrap;color:var(--ink
 .log li{font-size:12px;color:var(--ink2);margin:2px 0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* 統計 */
-.stats{max-width:1320px;margin:0 auto;padding:26px 28px 60px}
-.st-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:12px}
+.stats{max-width:1320px;margin:0 auto;padding:18px 28px 60px}
+.st-lead{margin:0 0 12px;max-width:900px}
 .st-filter{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin:8px 0 14px;font-size:13px}
 .st-filter label{display:flex;align-items:center;gap:6px;color:var(--ink2)}
 .st-filter select,.st-filter input[type=text],.st-filter input[type=number]{border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--surface)}
@@ -378,3 +387,122 @@ details.sec p{font-size:12.5px;margin:6px 0;white-space:pre-wrap;color:var(--ink
 .st-pairs li.hint{cursor:default}
 .st-pairs li:not(.hint):hover,.st-pairs li:focus-visible{background:#F3F6F9}
 .st-single .st-pill small{color:var(--ink);font-size:12px}
+
+/* 分析（patentmap のページを枠で埋め込む） */
+.studio-view{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.sd-bar{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 16px;border-bottom:1px solid var(--line);background:var(--surface);flex:none}
+.sd-bar p{margin:0;flex:1 1 auto;min-width:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd-bar .btn{flex:none}
+.sd-progress{padding:28px 24px;max-width:720px}
+.sd-frame{flex:1;width:100%;border:0;background:var(--bg)}
+
+/* 左の欄の入力の見出し（入力例と分け、字が切れないようにする） */
+.flabel{display:block;font-size:11.5px;color:var(--muted);margin:8px 0 3px}
+.flabel:first-of-type{margin-top:2px}
+
+/* ---- プロジェクトの中の移動（v0.5.0）: 1 段目が目的、右が同じ目的の中の見方 ---- */
+.wsnav{height:44px;margin-left:var(--side-w);display:flex;align-items:stretch;gap:12px;padding:0 12px 0 8px;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.wsnav[hidden]{display:none}
+.ws-tabs{display:flex;align-items:stretch;flex:none}
+.ws-tabs a{display:flex;align-items:center;padding:0 12px;font-size:13.5px;color:var(--ink2);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap}
+.ws-tabs a:hover{color:var(--ink)}
+.ws-tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--brand);font-weight:700}
+.ws-sub{margin-left:auto;display:flex;align-items:center;gap:2px;flex:none}
+.ws-sub a{padding:4px 10px;border-radius:6px;font-size:12.5px;color:var(--ink2);text-decoration:none;white-space:nowrap}
+.ws-sub a:hover{background:#F1F4F6;color:var(--ink)}
+.ws-sub a[aria-current="page"]{background:#EAF1F7;color:var(--brand);font-weight:600}
+body.ws .view{height:calc(100% - 52px - 44px)}
+.crumb a{color:var(--ink2)}
+
+/* 地図の操作バー: 近さの基準・件数・色分け・表示 */
+.mt-lab{font-size:12px;color:var(--muted);white-space:nowrap;flex:none}
+.mt-count{font-size:12.5px;color:var(--ink2);white-space:nowrap;flex:none}
+.mt-count.on{color:var(--brand);font-weight:600}
+.dd{position:relative;flex:none}
+.ddpop{position:absolute;top:36px;right:0;width:290px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px rgb(16 47 73 / 10%);padding:10px 12px;z-index:30;font-size:13px}
+.ddpop[hidden]{display:none}
+.ddpop select{width:100%;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)}
+.ddpop .chk{display:flex;gap:6px;align-items:flex-start;margin:5px 0;line-height:1.5}
+.ddpop .chips{margin-top:8px}
+.ddpop .hint{margin:6px 0 0;font-size:12px}
+
+/* 左の欄: 絞り込み｜文献一覧 */
+.ltabs{display:flex;margin:-14px -16px 10px;padding:0 8px;border-bottom:1px solid var(--line);position:sticky;top:-14px;background:var(--surface);z-index:2}
+.ltabs button{flex:1;border:0;background:none;padding:10px 6px 8px;font:inherit;font-size:13px;color:var(--ink2);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.ltabs button[aria-selected="true"]{color:var(--ink);font-weight:700;border-bottom-color:var(--brand)}
+.lcount{display:inline-block;min-width:22px;padding:0 6px;border-radius:999px;background:#EEF3F7;font-size:11.5px;font-weight:600;color:var(--ink2)}
+.lpane input[type=search],.lpane input[type=text],.lpane input[type=number],.lpane select{border:1px solid var(--line);border-radius:6px;padding:6px 9px;background:var(--surface);width:100%;min-width:0;margin:0 0 2px;font:inherit;font-size:13px;height:32px}
+.lpane .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lpane #clearFilter{margin-top:12px}
+.lnote{margin-top:14px;font-size:12px}
+
+/* 右の欄: 今の状態（特許の詳細・2 件の比較）と戻り先 */
+.side-kicker{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);letter-spacing:.04em;margin-bottom:2px}
+.linkbtn{border:0;background:none;padding:0;color:var(--brand2);font:inherit;font-size:12px;cursor:pointer;letter-spacing:0}
+.linkbtn:hover{text-decoration:underline}
+
+/* プロジェクト一覧のカード: 目的の画面へ直接。削除は「⋯」の中 */
+.card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.more{position:relative;flex:none}
+.more>summary{list-style:none;cursor:pointer;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:var(--ink2);font-size:16px}
+.more>summary::-webkit-details-marker{display:none}
+.more>summary:hover{background:#F1F4F6}
+.more-pop{position:absolute;right:0;top:30px;min-width:150px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px rgb(16 47 73 / 10%);padding:4px;z-index:10;display:flex;flex-direction:column}
+.more-pop a,.more-pop button{display:block;text-align:left;padding:6px 10px;border:0;background:none;font:inherit;font-size:13px;color:var(--ink);text-decoration:none;cursor:pointer;border-radius:4px}
+.more-pop a:hover,.more-pop button:hover{background:#F1F4F6}
+.more-pop .danger{color:var(--danger)}
+
+/* 技術探索: 左に組の一覧、右に 2 件の比較 */
+.explore-view{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);overflow:hidden}
+.ex-list{overflow:auto;background:var(--surface);border-right:1px solid var(--line);padding:14px 14px 30px}
+.ex-head .lead{font-size:12.5px;margin:0 0 8px}
+.ex-filter{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.ex-filter input[type=search]{border:1px solid var(--line);border-radius:6px;padding:6px 9px;height:32px;font:inherit;font-size:13px}
+.ex-filter .chk{font-size:12.5px}
+.ex-rows .bridge-row{border:1px solid transparent;border-bottom-color:var(--line2);border-radius:6px;padding:8px 8px}
+.ex-rows .bridge-row.on{border-color:var(--brand);background:#EAF1F7}
+.ex-rows .bridge-row:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.ex-detail{overflow:auto;padding:16px 24px 40px}
+.ex-dhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.ex-dhead h2{font-size:16px;line-height:1.5;margin:2px 0 0}
+.ex-dhead .x{color:var(--muted)}
+.ex-dhead .btn{flex:none}
+.ex-detail table.cmp{width:100%}
+.ex-empty{max-width:560px;padding-top:24px}
+.ex-empty h2{font-size:17px;margin:2px 0 6px}
+
+/* データ・設定 */
+.settings{max-width:1180px;margin:0 auto;padding:20px 28px 60px}
+.settings h1{font-size:20px;margin:0 0 14px}
+.set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
+.set-grid .box h3{margin:0 0 8px}
+.danger-zone{border-color:#F1C9C4}
+
+@media (max-width:1199px){.explore-view{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.ex-detail{padding:14px 16px 40px}}
+.mt-count.on{background:#EAF1F7;border-radius:999px;padding:2px 8px}
+.dd>.btn.on{border-color:var(--brand2);color:var(--brand);background:#EAF1F7}
+@media (max-width:1279px){.mt-lab{display:none}.maptool{gap:6px}}
+.set-grid .kv{grid-template-columns:104px 1fr;font-size:13px;gap:4px 10px}
+
+/* 共通の絞り込み（上の帯）: 画面を移っても引き継ぐ条件と、この画面で効かない条件 */
+.pfchip{display:flex;align-items:center;gap:8px;min-width:0;max-width:52%;margin-left:auto;padding:4px 10px;border-radius:999px;background:#EAF1F7;font-size:12.5px;color:var(--brand)}
+.pfchip[hidden]{display:none}
+.pfchip .pf-k{font-weight:700;white-space:nowrap}
+.pfchip .pf-v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pfchip .pf-off{white-space:nowrap;color:#92400E;background:#FEF3C7;border-radius:999px;padding:0 8px;font-size:11.5px}
+.lnote0{margin:0 0 4px;font-size:11.5px}
+#lCsv{margin:0 0 8px;width:100%}
+
+/* 分析の進め方（プロジェクト一覧） */
+#guide{margin:0 0 16px}
+.guide{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 18px}
+.guide-head{display:flex;justify-content:space-between;align-items:center}
+.guide h2{font-size:15px;margin:0}
+.guide ol{list-style:none;margin:10px 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;counter-reset:g}
+.guide li{counter-increment:g;border:1px solid var(--line2);border-radius:8px;padding:8px 10px 8px 34px;position:relative;display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.55}
+.guide li::before{content:counter(g);position:absolute;left:10px;top:9px;width:18px;height:18px;border-radius:50%;background:var(--brand);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center}
+.guide li b{font-size:13px}
+.guide li small{color:var(--brand2);font-size:11.5px}
+.guide .hint{margin:4px 0 0;font-size:12px}
+.pfchip .linkbtn{white-space:nowrap;flex:none}
+.pfchip .pf-k{flex:none}

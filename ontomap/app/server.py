@@ -176,6 +176,15 @@ def bridges(pid: str, limit: int = 60) -> list:
     return engine.bridges_detail(pid, limit)
 
 
+@app.get("/api/projects/{pid}/filterdata")
+def filterdata(pid: str) -> dict:
+    """画面をまたぐ共通の絞り込み用: 文書ごとのすべての IPC（無ければ FI）と、キーワードの対象（名称＋要約）。"""
+    try:
+        return engine.filter_data(pid)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
+
+
 @app.get("/api/projects/{pid}/stats")
 def stats(pid: str) -> dict:
     """統計分析: 文書ごとの出願年・出願人・用途・IPC と、辞書で拾った課題・解決手段・用途の概念。"""
@@ -297,6 +306,30 @@ def common_trial(cid: str, project: str) -> dict:
 @app.post("/api/common/{cid}/publish")
 def common_publish(cid: str, req: dict) -> dict:
     return _call(common.publish, cid, req.get("note", ""))
+
+
+# ---------- 分析（patentmap: クラスタ地図・統計ダッシュボード・言語処理） ----------
+from . import studio  # noqa: E402
+
+
+@app.get("/api/projects/{pid}/studio")
+def studio_status(pid: str) -> dict:
+    return _call(studio.status, pid)
+
+
+@app.post("/api/projects/{pid}/studio")
+def studio_start(pid: str, req: dict | None = None) -> dict:
+    return _call(studio.start, pid, bool((req or {}).get("force")))
+
+
+@app.get("/studio/{pid}/{rel:path}")
+def studio_file(pid: str, rel: str) -> FileResponse:
+    """分析のページと集計表（studio/ の中だけ）。"""
+    try:
+        path = studio.page_path(pid, rel)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
+    return FileResponse(path)
 
 
 app.mount("/", StaticFiles(directory=WEB, html=True), name="web")

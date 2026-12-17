@@ -15,3 +15,11 @@ datasets/**/documents_app.csv
 _drafts/
 *.docx
 .DS_Store
+
+# patentmap の実データ（データベースの利用条件に配慮して公開しない）と出力
+data/
+out*/
+
+# 生成AI 辞書のコーパス（サマリアのデータ）
+datasets/genai1600/*.csv
+datasets/genai1600/_work/

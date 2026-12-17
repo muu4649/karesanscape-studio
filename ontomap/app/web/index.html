@@ -3,37 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KareSanScape（ベータ版）</title>
+<title>KareSanScape Studio</title>
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <button class="brand" id="goHome" type="button" title="マップ一覧へ"><img src="logo_mark.png" alt="" class="logo"><span>KareSanScape</span></button>
-  <span class="beta" title="開発中のベータ版です。画面やデータの形式は変わることがあります">ベータ版</span>
+  <button class="brand" id="goHome" type="button" title="プロジェクト一覧へ（ベータ版 0.6.0。画面やデータの形式は変わることがあります）"><img src="logo_mark.png" alt="" class="logo"><span>KareSanScape Studio</span></button>
   <div class="crumb" id="crumb"></div>
+  <div class="pfchip" id="pfChip" hidden aria-live="polite"></div>
   <div class="top-actions" id="topActions"></div>
 </header>
 
 <nav class="side" id="sideNav" aria-label="メニュー">
   <button class="side-toggle" id="sideToggle" type="button" aria-label="メニューを畳む・広げる">≡</button>
-  <div class="side-group"><div class="side-head">マップ</div>
-    <a href="#/" data-nav="home" title="マップ一覧"><span class="ic">▦</span><span class="tx">マップ一覧</span></a>
-    <a href="#/new" data-nav="new" title="新しいマップ"><span class="ic">＋</span><span class="tx">新しいマップ</span></a></div>
+  <div class="side-group"><div class="side-head">プロジェクト</div>
+    <a href="#/" data-nav="home" title="プロジェクト一覧"><span class="ic">▦</span><span class="tx">プロジェクト一覧</span></a>
+    <a href="#/new" data-nav="new" title="新規プロジェクト"><span class="ic">＋</span><span class="tx">新規プロジェクト</span></a></div>
   <div class="side-group"><div class="side-head">辞書</div>
     <a href="#/common" data-nav="common" title="共通辞書一覧"><span class="ic">≣</span><span class="tx">共通辞書一覧</span></a>
     <a href="#/common-new" data-nav="common-new" title="新しい共通辞書"><span class="ic">＋</span><span class="tx">新しい共通辞書</span></a></div>
 </nav>
+<!-- プロジェクトの中の移動。上の段が目的ごとの画面、右が同じ目的の中の切り替え -->
+<div class="wsnav" id="wsNav" hidden>
+  <nav class="ws-tabs" id="wsTabs" aria-label="プロジェクトの画面"></nav>
+  <div class="ws-sub" id="wsSub" aria-label="切り替え"></div>
+</div>
 <!-- 一覧 -->
 <main id="viewHome" class="view">
   <section class="home">
     <div class="home-head">
       <div>
-        <h1>マップ</h1>
-        <p class="lead">特許データを取り込み、技術のまとまりや類似する技術を地図にできます。近さは 2 通りで測ります。文章の内容が似ているか（意味の類似性）と、課題・解決手段・用途の関係構造が似ているか（技術関係の類似性）です。</p>
+        <h1>プロジェクト</h1>
+        <p class="lead">取り込んだ特許の集まりが 1 つのプロジェクトです。プロジェクトごとに、技術マップで全体を見て、統計・動向で伸びている技術と出願人を数え、技術探索で別の用途への転用や空白を探し、技術用語分析で技術の構成要素を読みます。</p>
       </div>
-      <button class="btn primary" id="newMap" type="button">新しいマップを作成</button>
+      <button class="btn primary" id="newMap" type="button">新規プロジェクト</button>
     </div>
+    <div id="guide"></div>
     <div id="projectList" class="project-list"></div>
   </section>
 </main>
@@ -41,7 +47,7 @@
 <!-- 取り込み -->
 <main id="viewImport" class="view" hidden>
   <section class="import">
-    <h1>新しいマップを作る</h1>
+    <h1>新規プロジェクト</h1>
     <ol class="steps"><li id="st1" class="on">ファイルを選ぶ</li><li id="st2">列を対応づける</li><li id="st3">計算する</li></ol>
     <div id="dropZone" class="drop" tabindex="0">
       <p><strong>CSV または Excel のファイル</strong>をここに置くか、押して選んでください。</p>
@@ -49,7 +55,7 @@
       <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.xlsx,.xlsm" hidden>
     </div>
     <div id="mapping" hidden>
-      <div class="field-row"><label for="mapName">マップの名前</label><input id="mapName" type="text" placeholder="例: MOF 国内特許 2011〜2025"></div>
+      <div class="field-row"><label for="mapName">プロジェクトの名前</label><input id="mapName" type="text" placeholder="例: MOF 国内特許 2011〜2025"></div>
       <h2>列の対応</h2>
       <p class="hint" id="fileInfo"></p>
       <div id="mapFields" class="map-fields"></div>
@@ -59,11 +65,11 @@
         <label class="btn ghost small">YAML を追加<input type="file" id="ontoFile" accept=".yaml,.yml" hidden></label></div>
       <h2>先頭 5 行</h2>
       <div class="table-wrap"><table id="previewTable"></table></div>
-      <div class="actions"><button class="btn" id="cancelImport" type="button">やめる</button><button class="btn primary" id="startBuild" type="button">地図を作る</button></div>
+      <div class="actions"><button class="btn" id="cancelImport" type="button">やめる</button><button class="btn primary" id="startBuild" type="button">作って計算する</button></div>
       <p class="error" id="importError" role="alert"></p>
     </div>
     <div id="progress" hidden>
-      <h2 id="progTitle">地図を作っています</h2>
+      <h2 id="progTitle">計算しています</h2>
       <div class="bar"><span id="progBar"></span></div>
       <p id="progMsg" class="hint"></p>
       <p class="error" id="progError" role="alert"></p>
@@ -73,46 +79,62 @@
 
 <!-- 地図 -->
 <main id="viewMap" class="view map-view" hidden>
-  <aside class="panel left" id="leftPanel" aria-label="検索・絞り込み・表示">
-    <details class="pgroup" open><summary>検索</summary>
-      <input id="q" type="search" placeholder="名称・要約・出願人・分類で探す">
+  <aside class="panel left" id="leftPanel" aria-label="絞り込みと文献一覧">
+    <div class="ltabs" role="tablist">
+      <button type="button" role="tab" id="lTabF" aria-selected="true">絞り込み</button>
+      <button type="button" role="tab" id="lTabL" aria-selected="false">文献一覧 <span id="lCount" class="lcount"></span></button>
+    </div>
+    <div class="lpane" id="lFilter">
+      <p class="hint lnote0">出願年・出願人・IPC・キーワードは、ほかの画面にも引き継ぎます。</p>
+      <label class="flabel" for="q" title="空白で区切ると、すべての語を含む特許を出します">キーワード（名称・要約）</label>
+      <input id="q" type="search" placeholder="空白で区切るとすべてを含む">
       <div class="count" id="hitCount"></div>
-    </details>
-    <details class="pgroup" open><summary>絞り込み</summary>
-      <div class="two"><input id="yFrom" type="number" placeholder="出願年 から"><input id="yTo" type="number" placeholder="まで"></div>
-      <input id="ipcQ" type="text" placeholder="IPC・FI（前方一致 例: B01D53）">
-      <select id="usageSel"><option value="">用途（すべて）</option></select>
-      <input id="appQ" type="text" list="appList" placeholder="出願人">
+      <label class="flabel" for="yFrom">出願年</label>
+      <div class="two"><input id="yFrom" type="number" placeholder="から" aria-label="出願年（から）"><input id="yTo" type="number" placeholder="まで" aria-label="出願年（まで）"></div>
+      <label class="flabel" for="ipcQ" title="特許のすべての IPC のどれかが、この文字で始まれば一致します。IPC の無い特許は FI で見ます">IPC（前方一致）</label>
+      <input id="ipcQ" type="text" placeholder="例: B01D53">
+      <label class="flabel" for="usageSel">用途（この地図だけ）</label>
+      <select id="usageSel"><option value="">すべて</option></select>
+      <label class="flabel" for="appQ">出願人</label>
+      <input id="appQ" type="text" list="appList" placeholder="名前の一部">
       <datalist id="appList"></datalist>
       <select id="moduleSel" hidden><option value="">分野別辞書（すべて）</option></select>
       <button class="btn ghost small" id="clearFilter" type="button">条件を消す</button>
-    </details>
-    <details class="pgroup" open><summary>色分け</summary>
-      <select id="colorBy"><option value="">なし</option><option value="usage">用途</option><option value="applicant">出願人</option><option value="module" id="colorModule" hidden>分野</option></select>
-      <div id="colorPick" class="chips"></div>
-      <p class="hint">3 つまで選べます。</p>
-    </details>
-    <details class="pgroup"><summary>表示</summary>
-      <label class="chk"><input type="checkbox" id="showContour" checked> 等高線</label>
-      <label class="chk"><input type="checkbox" id="showLabels" checked> クラスター名</label>
-      <label class="chk"><input type="checkbox" id="showBridges"> 異用途の類似ペア</label>
-      <label class="chk"><input type="checkbox" id="showOverlay"> グループの分布範囲と出願年による移動軌跡</label>
-    </details>
-    <details class="pgroup results" open><summary>該当する文書</summary>
+      <p class="hint lnote">色分けと表示の設定は、地図の上の「色分け」「表示」にあります。</p>
+    </div>
+    <div class="lpane" id="lList" hidden>
+      <button class="btn ghost small" id="lCsv" type="button" title="表示中の文献を、絞り込みの条件を頭に付けて CSV で保存します">表示中の文献を CSV で保存</button>
       <ol id="hitList" class="hit-list"></ol>
-    </details>
+    </div>
   </aside>
   <section class="stage" aria-label="地図">
     <div class="maptool" id="mapTool">
-      <button class="tbtn" id="tLeft" type="button" title="左の欄を開閉" aria-label="左の欄を開閉">☰</button>
-      <div class="mt-name"><b id="mtName"></b><span id="mtCount" class="hint"></span></div>
-      <div class="seg" id="methodSeg" role="radiogroup" aria-label="近さの測り方"></div>
+      <button class="tbtn" id="tLeft" type="button" title="左の欄（絞り込み・文献一覧）を開閉" aria-label="左の欄を開閉">☰</button>
+      <span class="mt-lab" title="何が似ていれば近くに置くか">近さの基準</span>
+      <div class="seg" id="methodSeg" role="radiogroup" aria-label="近さの基準"></div>
+      <span id="mtCount" class="mt-count"></span>
       <span class="mt-gap"></span>
-      <button class="btn small" id="tStats" type="button">統計</button>
-      <button class="btn small" id="tBridges" type="button">異用途の類似技術</button>
-      <button class="btn small" id="tDict" type="button">辞書を改善</button>
-      <button class="tbtn" id="tInfo" type="button" title="マップの情報" aria-label="マップの情報">ⓘ</button>
-      <button class="tbtn" id="tRight" type="button" title="右の欄を開閉" aria-label="右の欄を開閉">◨</button>
+      <div class="dd">
+        <button class="btn small" id="tColor" type="button" aria-expanded="false" aria-controls="colorPop">色分け ▾</button>
+        <div class="ddpop" id="colorPop" hidden>
+          <label class="flabel" for="colorBy">色分けする属性</label>
+          <select id="colorBy"><option value="">なし</option><option value="usage">用途</option><option value="applicant">出願人</option><option value="module" id="colorModule" hidden>分野</option></select>
+          <div id="colorPick" class="chips"></div>
+          <p class="hint">3 つまで選べます。選ばなかったものは灰色です。</p>
+        </div>
+      </div>
+      <div class="dd">
+        <button class="btn small" id="tView" type="button" aria-expanded="false" aria-controls="viewPop">表示 ▾</button>
+        <div class="ddpop" id="viewPop" hidden>
+          <label class="chk"><input type="checkbox" id="showContour" checked> 等高線（文書の密度）</label>
+          <label class="chk"><input type="checkbox" id="showLabels" checked> クラスター名</label>
+          <label class="chk"><input type="checkbox" id="showBridges"> 異用途の類似ペアを線で結ぶ</label>
+          <label class="chk"><input type="checkbox" id="showOverlay"> 色分けしたグループの分布範囲と、出願年による移動の軌跡</label>
+        </div>
+      </div>
+      <button class="tbtn" id="tInfo" type="button" title="この地図の情報（件数・辞書・近さの基準の説明）" aria-label="この地図の情報">ⓘ</button>
+      <button class="tbtn" id="tMax" type="button" title="地図を広げる（左右の欄を畳む。もう一度押すと戻す）" aria-label="地図を広げる" aria-pressed="false">⤢</button>
+      <button class="tbtn" id="tRight" type="button" title="右の欄（特許の詳細）を開閉" aria-label="右の欄を開閉">◨</button>
     </div>
     <div class="mapnote" id="mapNote" hidden></div>
     <div class="mapbox">
@@ -128,11 +150,7 @@
 <!-- 統計（取り込んだ特許の集計。辞書の概念も数える） -->
 <main id="viewStats" class="view" hidden>
   <section class="stats">
-    <div class="st-head">
-      <div><h1 id="stTitle">統計</h1><p class="lead" id="stLead"></p></div>
-      <div class="st-actions"><button class="btn small" id="stToMap" type="button">地図で見る</button></div>
-    </div>
-    <div class="tabs st-view-tabs" id="stTabs" role="tablist"></div>
+    <p class="lead st-lead" id="stLead"></p>
     <div class="st-filter" id="stFilter"></div>
     <div class="st-kpis" id="stKpis"></div>
     <div class="st-grid" id="stGrid"></div>
@@ -140,13 +158,47 @@
   <aside class="st-drawer" id="stDrawer" aria-live="polite" hidden></aside>
   <div id="stTip" class="tip st-tip" role="tooltip" hidden></div>
 </main>
-<!-- 辞書を改善（共通辞書＋このマップの追加語） -->
+<!-- 技術クラスタマップ・出願動向・技術用語分析（patentmap が作るページを埋め込む） -->
+<main id="viewStudio" class="view studio-view" hidden>
+  <div class="sd-bar">
+    <p class="hint" id="sdDesc"></p>
+    <a class="btn small" id="sdOpen" target="_blank" rel="noopener" title="このページだけを、見出し付きで別の窓に開きます">別の窓で開く</a>
+    <button class="btn small" id="sdRebuild" type="button" title="取り込んだ文書から、技術クラスタマップ・出願動向・技術用語分析を計算し直します">分析結果を作り直す</button>
+  </div>
+  <div class="sd-progress" id="sdProgress" hidden>
+    <h2 id="sdProgTitle">分析を作っています</h2>
+    <div class="bar"><span id="sdBar"></span></div>
+    <p id="sdMsg" class="hint"></p>
+    <p class="error" id="sdError" role="alert"></p>
+  </div>
+  <iframe id="sdFrame" class="sd-frame" title="分析のページ"></iframe>
+</main>
+<!-- 技術探索: 異分野・異用途の類似技術（一覧と、2 件を並べる比較） -->
+<main id="viewExplore" class="view explore-view" hidden>
+  <section class="ex-list" aria-label="組の一覧">
+    <div class="ex-head">
+      <p class="lead">技術関係（課題・解決手段・用途の関係）は近いのに、IPC から見た用途が重ならない特許の組です。別の分野・用途への転用を考える手がかりで、似ているだけで転用できるとは限りません。</p>
+      <div class="ex-filter">
+        <input id="exQ" type="search" placeholder="名称・共通の概念で絞る" aria-label="名称・共通の概念で絞る">
+        <label class="chk"><input type="checkbox" id="exOk"> 用途が用途の文で確かめられた組だけ</label>
+      </div>
+      <div class="hint" id="exCount"></div>
+    </div>
+    <div id="exRows" class="ex-rows"></div>
+  </section>
+  <section class="ex-detail" id="exDetail" aria-live="polite"></section>
+</main>
+<!-- データ・設定 -->
+<main id="viewSettings" class="view" hidden>
+  <section class="settings" id="setBox"></section>
+</main>
+<!-- プロジェクト辞書（共通辞書＋このプロジェクトだけの追加語） -->
 <main id="viewOnto" class="view" hidden>
   <section class="onto">
     <div class="home-head">
       <div>
-        <h1>辞書を改善</h1>
-        <p class="lead">技術関係の類似性は、2 段の辞書で測ります。<b>共通辞書</b>は分野で共有する辞書で、ここでは変えません。<b>このマップの追加語</b>は、このマップだけの追加分です。共通辞書で拾えない語を候補から選び、新しい概念か、既存の概念の別名として足します。足した語は「変更を反映して再計算」で地図に反映されます。</p>
+        <h1>プロジェクト辞書</h1>
+        <p class="lead">技術関係の近さは、2 段の辞書で測ります。<b>共通辞書</b>は分野で共有する辞書で、ここでは変えません。<b>プロジェクト辞書</b>は、このプロジェクトだけの追加分です。共通辞書で拾えない語を候補から選び、新しい概念か、既存の概念の別名として足します。足した語は「変更を反映して再計算」で技術マップに反映されます。</p>
       </div>
     </div>
     <div class="onto-grid">
@@ -157,7 +209,7 @@
     <h2>候補の語 <span class="hint" id="candInfo"></span></h2>
     <div class="tabs" id="candTabs" role="tablist"></div>
     <div class="table-wrap cand-wrap"><table id="candTable" class="cand"></table></div>
-    <h2>このマップの追加語（下書き）</h2>
+    <h2>プロジェクト辞書（下書き）</h2>
     <div id="adopted"></div>
   </section>
 </main>
